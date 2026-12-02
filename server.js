@@ -46,6 +46,47 @@ function segHit(p, ax, ay, az, bx, by, bz, rad) {
 }
 
 // ===== spells (index order matches the client's spell bar: keys 1-9, 0) =====
+// ===== solid obstacles =====
+// Trees and rocks: replicate the client's seeded generator exactly (same seed, same call order),
+// so the server knows where every tree/rock the client draws really is.
+// o = [x, z, hitRadius, height, kind]  kind: t=tree, w=wall/stone, c=crystal, f=fountain
+const SURV_OBS = (() => {
+  const O = []; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 260; i++) {
+    const x = (rnd()-.5)*340, z = (rnd()-.5)*340, h = H(x, z);
+    if (Math.hypot(x, z) < 14 || h < 1 || h > 10) continue;
+    const s = .8 + rnd()*.8; O.push([x, z, .95*s, 7.5*s, 't']);
+  }
+  for (let i = 0; i < 80; i++) {
+    const x = (rnd()-.5)*340, z = (rnd()-.5)*340, h = H(x, z);
+    if (Math.hypot(x, z) < 14 || h < .5) continue;
+    const s = .6 + rnd()*1.6; rnd(); O.push([x, z, 1.1*s, 1.6*s + .3, 'w']);
+  }
+  return O;
+})();
+// Magic Arena scenery is generated here once and sent to every client, so everybody sees the same walls.
+const DECO = (() => {
+  const D = { cr: [], pl: [], ar: [], wm: [], isl: [] }, ob = [];
+  const spot = (a, b, c) => { for (;;) { const x = (Math.random()-.5)*340, z = (Math.random()-.5)*340, d = Math.hypot(x, z); if (d < a || d > b || H(x, z) < c) continue; return [+x.toFixed(1), +z.toFixed(1)]; } };
+  for (let i = 0; i < 40; i++) { const [x, z] = spot(18, 175, .8); D.cr.push([x, z]); ob.push([x, z, 1.7, 4.5, 'c']); }
+  for (let i = 0; i < 14; i++) { const a = i/14*6.283, x = +(Math.cos(a)*30).toFixed(1), z = +(Math.sin(a)*30 - 7).toFixed(1), hh = i % 3 ? 8 : 4.5; D.pl.push([x, z, hh]); ob.push([x, z, 1.2, hh + 1, 'w']); }
+  for (let i = 0; i < 14; i++) { const [x, z] = spot(40, 170, 1), hh = +(4 + Math.random()*5).toFixed(1); D.pl.push([x, z, hh]); ob.push([x, z, 1.2, hh + 1, 'w']); }
+  for (let i = 0; i < 4; i++) {
+    const [x, z] = spot(60, 120, 1.5), ang = Math.atan2(-x, -z); D.ar.push([x, z]);
+    for (const s of [-1, 1]) ob.push([x + s*4*Math.cos(ang), z - s*4*Math.sin(ang), 1.2, 10.5, 'w']);
+  }
+  for (let i = 0; i < 3; i++) { const [x, z] = spot(35, 150, 2); D.wm.push([x, z, +(Math.random()*6).toFixed(2)]); ob.push([x, z, 3.2, 12.5, 'w']); }
+  for (let i = 0; i < 6; i++) { const [x, z] = spot(30, 160, 1), r = +(6 + Math.random()*5).toFixed(1); D.isl.push([x, z, r, +(H(x, z) + 26 + Math.random()*22).toFixed(1)]); }
+  ob.push([0, 0, 5.6, 8, 'f']);
+  return { spec: D, ob };
+})();
+const OBS = SURV_OBS.concat(DECO.ob);
+const clearOf = (x, z, m) => { for (const o of OBS) if (Math.hypot(x - o[0], z - o[1]) < o[2] + m) return false; return true; };
+function freeSpot(minH, minD, range, m) {
+  for (let i = 0; i < 300; i++) { const q = gen(1, minH, minD, range)[0]; if (clearOf(q[0], q[1], m)) return q; }
+  return gen(1, minH, minD, range)[0];
+}
+
 const SP = [
   { n: 'Fireball',    k: 'proj',   cost: 14, cd: .7,  v: 34, dmg: 20, splash: 4.2, life: 95, r: .7 },
   { n: 'Prism Beam',  k: 'beam',   cost: 45, cd: 7,   delay: .8, len: 85, w: 2.4, dmg: 42 },
@@ -64,7 +105,7 @@ class Room {
     this.id = id; this.mode = mode; this.players = new Map();
     if (mode === 'magic') {
       this.t = 0; this.nid = 1; this.pj = []; this.bm = []; this.zn = []; this.tr = []; this.sb = []; this.sbT = -9;
-      this.pots = gen(32, 1, 4, 330).map((q, i) => ({ x: q[0], z: q[1], k: i % 2 ? 'm' : 'l', on: 1, t: 0 }));
+      this.pots = Array.from({ length: 32 }, (_, i) => { const q = freeSpot(1, 6, 330, 3.5); return { x: q[0], z: q[1], k: i % 2 ? 'm' : 'l', on: 1, t: 0 }; });
     } else {
       this.items = { c: gen(40, .8, 8, 300), a: gen(30, 1, 6, 320), w: gen(24, 1, 12, 320) };
       this.reset();
@@ -139,7 +180,7 @@ class Room {
   }
 
   // ---------- magic arena ----------
-  spawnPt() { const q = gen(1, 1.5, 15, 260)[0]; return q; }
+  spawnPt() { return freeSpot(1.5, 15, 260, 2.5); }
   respawn(p) {
     const [x, z] = this.spawnPt();
     p.dead = false; p.hp = 100; p.mana = 100; p.sh = 0; p.shT = 0; p.slow = 0; p.root = 0; p.burn = 0; p.inv = 2.5;
@@ -222,9 +263,25 @@ class Room {
       this.send({ t: 'cs', o: p.id, s: i, x: r2(p.x), y: r2(p.y), z: r2(p.z) });
     }
   }
-  impact(q, S, hit, x, y, z) {
-    const by = q.o;
-    this.send({ t: 'px', id: q.id, s: q.s, x: r2(x), y: r2(y), z: r2(z), h: hit ? 1 : 0 });
+  // first tree / wall / crystal the projectile's path crosses this tick (segment vs. vertical cylinder)
+  obsHit(ax, ay, az, bx, by, bz, pr) {
+    const vx = bx-ax, vz = bz-az, l2 = vx*vx + vz*vz, ln = Math.sqrt(l2) || 1; let best = null, bt = 2;
+    const reach = ln + 8;
+    for (const o of OBS) {
+      if (Math.abs(o[0]-ax) > reach || Math.abs(o[1]-az) > reach) continue;
+      const rr = o[2] + pr*.5;
+      let t = l2 ? ((o[0]-ax)*vx + (o[1]-az)*vz) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const dd = Math.hypot(ax + vx*t - o[0], az + vz*t - o[1]); if (dd >= rr) continue;
+      const te = Math.max(0, t - Math.sqrt(rr*rr - dd*dd) / ln), y = ay + (by-ay)*te, g0 = H(o[0], o[1]);
+      if (y < g0 - .5 || y > g0 + o[3]) continue;
+      if (te < bt) { bt = te; best = { x: ax + vx*te, y, z: az + vz*te, o }; }
+    }
+    return best;
+  }
+  impact(q, S, hit, x, y, z, ex) {
+    const by = q.o, ob = ex && ex.ob;
+    this.send({ t: 'px', id: q.id, s: q.s, x: r2(x), y: r2(y), z: r2(z), h: hit ? 1 : 0, k: hit ? 'p' : (ex ? ex.k : 'g'),
+      ob: ob ? [ob[0], ob[1], +ob[2].toFixed(2), +ob[3].toFixed(2), ob[4]] : undefined });
     if (S.splash) {
       for (const p of this.players.values()) {
         if (!live(p) || p.id === by) continue;
@@ -264,9 +321,11 @@ class Room {
       for (const p of this.players.values()) if (p.id !== q.o && live(p) && segHit(p, q.x, q.y, q.z, bx, by, bz, S.r)) { hit = p; break; }
       const gy = H(bx, bz);
       if (hit) { this.pj.splice(i, 1); this.impact(q, S, hit, hit.x, hit.y + 2.4, hit.z); continue; }
-      if (by < gy + .1 || Math.hypot(bx, bz) > 200) { this.pj.splice(i, 1); this.impact(q, S, null, bx, Math.max(by, gy), bz); continue; }
+      const oh = this.obsHit(q.x, q.y, q.z, bx, by, bz, S.r);        // trees, walls, pillars stop spells
+      if (oh) { this.pj.splice(i, 1); this.impact(q, S, null, oh.x, oh.y, oh.z, { k: oh.o[4], ob: oh.o }); continue; }
+      if (by < gy + .1 || Math.hypot(bx, bz) > 200) { this.pj.splice(i, 1); this.impact(q, S, null, bx, Math.max(by, gy), bz, { k: by < gy + .1 ? 'g' : 'a' }); continue; }
       q.x = bx; q.y = by; q.z = bz; q.life -= st;
-      if (q.life <= 0) { this.pj.splice(i, 1); this.impact(q, S, null, bx, by, bz); }
+      if (q.life <= 0) { this.pj.splice(i, 1); this.impact(q, S, null, bx, by, bz, { k: 'a' }); }
     }
     // beams
     for (let i = this.bm.length - 1; i >= 0; i--) {
@@ -284,7 +343,9 @@ class Room {
     for (let i = this.zn.length - 1; i >= 0; i--) {
       const z = this.zn[i]; z.t -= dt; if (z.t > 0) continue;
       this.zn.splice(i, 1);
-      const S = SP[z.s]; this.send({ t: 'zf', id: z.id, s: z.s, x: z.x, z: z.z });
+      const S = SP[z.s];
+      const near = (z.s === 9 || z.s === 4) ? OBS.filter(o => Math.hypot(o[0]-z.x, o[1]-z.z) < S.rad*1.6 + o[2]).slice(0, 8).map(o => [o[0], o[1], +o[2].toFixed(2), +o[3].toFixed(2), o[4]]) : undefined;
+      this.send({ t: 'zf', id: z.id, s: z.s, x: z.x, z: z.z, ob: near });
       for (const p of this.players.values()) {
         if (!live(p) || p.id === z.o) continue;
         const d = Math.hypot(p.x - z.x, p.z - z.z);
@@ -314,7 +375,7 @@ class Room {
       if (!q.on) { q.t -= dt; if (q.t <= 0) { q.on = 1; this.send({ t: 'pr', i }); } continue; }
       for (const p of this.players.values()) {
         if (!live(p) || p.bag[q.k] >= 5) continue;
-        if (Math.hypot(p.x - q.x, p.z - q.z) < 2.8 && Math.abs(p.y - H(q.x, q.z)) < 4) {
+        if (Math.hypot(p.x - q.x, p.z - q.z) < 4.5 && Math.abs(p.y - H(q.x, q.z)) < 7) {
           p.bag[q.k]++; q.on = 0; q.t = 18;
           this.send({ t: 'pg', i, k: q.k, o: p.id });
           break;
@@ -434,7 +495,7 @@ wss.on('connection', (ws, req) => {
   }
   const hi = { t: 'hi', id: p.id, room: room.id, max: MAX, mode, resumed };
   if (mode === 'magic') {
-    Object.assign(hi, { sp: SP.map(s => [s.cost, s.cd]), pots: room.pots.map(q => [q.x, q.z, q.k, q.on]), sx: p.x, sz: p.z, dead: p.dead ? 1 : 0 });
+    Object.assign(hi, { deco: DECO.spec, sp: SP.map(s => [s.cost, s.cd]), pots: room.pots.map(q => [q.x, q.z, q.k, q.on]), sx: p.x, sz: p.z, dead: p.dead ? 1 : 0 });
   } else {
     Object.assign(hi, { items: room.items, taken: { c: [...room.taken.c], a: [...room.taken.a], w: [...room.taken.w] }, dead: p.dead ? 1 : 0 });
   }
