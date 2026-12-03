@@ -104,7 +104,7 @@ class Room {
   constructor(id, mode) {
     this.id = id; this.mode = mode; this.players = new Map();
     if (mode === 'magic') {
-      this.t = 0; this.nid = 1; this.pj = []; this.bm = []; this.zn = []; this.tr = []; this.sb = []; this.sbT = -9;
+      this.born = Date.now(); this.t = 0; this.nid = 1; this.pj = []; this.bm = []; this.zn = []; this.tr = []; this.sb = []; this.sbT = -9;
       this.pots = Array.from({ length: 32 }, (_, i) => { const q = freeSpot(1, 6, 330, 3.5); return { x: q[0], z: q[1], k: i % 2 ? 'm' : 'l', on: 1, t: 0 }; });
     } else {
       this.items = { c: gen(40, .8, 8, 300), a: gen(30, 1, 6, 320), w: gen(24, 1, 12, 320) };
@@ -496,7 +496,7 @@ wss.on('connection', (ws, req) => {
   }
   const hi = { t: 'hi', id: p.id, room: room.id, max: MAX, mode, resumed };
   if (mode === 'magic') {
-    Object.assign(hi, { deco: DECO.spec, sp: SP.map(s => [s.cost, s.cd]), pots: room.pots.map(q => [q.x, q.z, q.k, q.on]), sx: p.x, sz: p.z, dead: p.dead ? 1 : 0 });
+    Object.assign(hi, { tod: (Date.now() - room.born) / 1000, deco: DECO.spec, sp: SP.map(s => [s.cost, s.cd]), pots: room.pots.map(q => [q.x, q.z, q.k, q.on]), sx: p.x, sz: p.z, dead: p.dead ? 1 : 0 });
   } else {
     Object.assign(hi, { items: room.items, taken: { c: [...room.taken.c], a: [...room.taken.a], w: [...room.taken.w] }, dead: p.dead ? 1 : 0 });
   }
