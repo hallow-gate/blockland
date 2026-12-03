@@ -241,8 +241,9 @@ class Room {
       this.send({ t: 'pj', o: p.id, s: i, x: r2(ox), y: r2(oy), z: r2(oz), v: S.v, a });
     } else if (S.k === 'beam') {
       const id = this.nid++;
+      const sk = (m.sk === 1 || m.sk === 2) ? m.sk : 0;
       this.bm.push({ id, s: i, o: p.id, x: ox, y: oy, z: oz, dx, dy, dz, t: S.delay });
-      this.send({ t: 'bm', id, o: p.id, x: r2(ox), y: r2(oy), z: r2(oz), dx: +dx.toFixed(3), dy: +dy.toFixed(3), dz: +dz.toFixed(3), d: S.delay, len: S.len, w: S.w });
+      this.send({ t: 'bm', id, o: p.id, x: r2(ox), y: r2(oy), z: r2(oz), dx: +dx.toFixed(3), dy: +dy.toFixed(3), dz: +dz.toFixed(3), d: S.delay, len: S.len, w: S.w, sk });
     } else if (S.k === 'trap') {
       const [ax, az] = ground();
       const mine = this.tr.filter(t => t.o === p.id);
