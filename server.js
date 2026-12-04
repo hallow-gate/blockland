@@ -98,13 +98,18 @@ const SP = [
   { n: 'Aegis',       k: 'shield', cost: 25, cd: 9,   abs: 45, dur: 6 },
   { n: 'Gust',        k: 'proj',   cost: 12, cd: 1.2, v: 40, dmg: 5, kb: 24, life: 55, r: .8 },
   { n: 'Meteor',      k: 'zone',   cost: 60, cd: 16,  range: 70, delay: 1.8, rad: 8, dmg: 55, kb: 26 },
+  // Tornado: walks along the ground like a person, 0 damage, catches the first enemy and twirls them
+  { n: 'Tornado',     k: 'torn',   cost: 30, cd: 9,   v: 11, life: 70, r: 1.7, twirl: 2 },
+  // Black Hole: flat gravity well. 50 dmg over 5s in the event horizon, 80 over 5s in the singularity.
+  // Unlocks 3 minutes after joining, 4 minute cooldown.
+  { n: 'Black Hole',  k: 'bh',     cost: 70, cd: 240, range: 55, rad: 11, core: 2.8, life: 5, fade: 2, dEdge: 10, dCore: 16, lock: process.env.BH_LOCK_S != null ? +process.env.BH_LOCK_S : 180 },
 ];
 
 class Room {
   constructor(id, mode) {
     this.id = id; this.mode = mode; this.players = new Map();
     if (mode === 'magic') {
-      this.born = Date.now(); this.t = 0; this.nid = 1; this.pj = []; this.bm = []; this.zn = []; this.tr = []; this.sb = []; this.sbT = -9;
+      this.born = Date.now(); this.t = 0; this.nid = 1; this.pj = []; this.bm = []; this.zn = []; this.tn = []; this.bh = []; this.tr = []; this.sb = []; this.sbT = -9;
       this.pots = Array.from({ length: 32 }, (_, i) => { const q = freeSpot(1, 6, 330, 3.5); return { x: q[0], z: q[1], k: i % 2 ? 'm' : 'l', on: 1, t: 0 }; });
     } else {
       this.items = { c: gen(40, .8, 8, 300), a: gen(30, 1, 6, 320), w: gen(24, 1, 12, 320) };
@@ -183,7 +188,7 @@ class Room {
   spawnPt() { return freeSpot(1.5, 15, 260, 2.5); }
   respawn(p) {
     const [x, z] = this.spawnPt();
-    p.dead = false; p.hp = 100; p.mana = 100; p.sh = 0; p.shT = 0; p.slow = 0; p.root = 0; p.burn = 0; p.inv = 2.5;
+    p.dead = false; p.hp = 100; p.mana = 100; p.sh = 0; p.shT = 0; p.slow = 0; p.root = 0; p.burn = 0; p.inv = 2.5; p.tw = 0; p.twI = 0; p.bhA = 0;
     p.x = x; p.z = z; p.y = H(x, z) + .1; p.tg = 0;
     this.to(p.id, { t: 'fx', k: 'resp', x, z });
   }
@@ -199,7 +204,7 @@ class Room {
     if (p.hp <= 0) this.kill(p, by, sn);
   }
   kill(p, by, sn) {
-    p.dead = true; p.respT = 4; p.hp = 0; p.d++; p.sh = 0; p.shT = 0; p.burn = 0; p.slow = 0; p.root = 0; p.tg = 0;
+    p.dead = true; p.respT = 4; p.hp = 0; p.d++; p.sh = 0; p.shT = 0; p.burn = 0; p.slow = 0; p.root = 0; p.tg = 0; p.tw = 0; p.bhA = 0;
     const k = this.players.get(by);
     if (k && k !== p) {
       k.k++; k.streak++; k.hp = Math.min(100, k.hp + 20); k.mana = Math.min(100, k.mana + 25);
@@ -221,6 +226,7 @@ class Room {
     if (p.mana < S.cost) { this.to(p.id, { t: 'nm' }); return; }
     let dx = num(m.dx, 1), dy = num(m.dy, 1), dz = num(m.dz, 1); const dl = Math.hypot(dx, dy, dz);
     if (dl < .1) return; dx /= dl; dy /= dl; dz /= dl;
+    if (S.k === 'torn' && Math.hypot(dx, dz) < .05) return;      // aimed straight up/down: no direction to roll in
     p.mana -= S.cost; p.cd[i] = now + S.cd*1000 - 80; p.sp = i;
     const ox = p.x + dx*1.2, oz = p.z + dz*1.2, oy = Math.max(p.y + 2.8 + dy*1.2, H(ox, oz) + .3);
     const ground = () => {
@@ -255,6 +261,16 @@ class Room {
       const [ax, az] = ground(), id = this.nid++;
       this.zn.push({ id, s: i, o: p.id, x: ax, z: az, t: S.delay });
       this.send({ t: 'zn', id, s: i, o: p.id, x: r2(ax), z: r2(az), d: S.delay, r: S.rad });
+    } else if (S.k === 'torn') {
+      const hl = Math.hypot(dx, dz), ux = dx/hl, uz = dz/hl, id = this.nid++;
+      for (const t of this.tn.filter(t => t.o === p.id)) this.tnEnd(t, 0);          // one tornado per caster
+      const sx = p.x + ux*2.6, sz = p.z + uz*2.6;
+      this.tn.push({ id, o: p.id, x: sx, z: sz, dx: ux, dz: uz, run: 0, st: 0, vic: 0, t: 0 });
+      this.send({ t: 'tn0', id, o: p.id, x: r2(sx), z: r2(sz), dx: +ux.toFixed(3), dz: +uz.toFixed(3) });
+    } else if (S.k === 'bh') {
+      const [ax, az] = ground(), id = this.nid++;
+      p.bu = 1; this.bh.push({ id, o: p.id, x: ax, z: az, age: 0 });
+      this.send({ t: 'bh', id, o: p.id, x: r2(ax), z: r2(az), r: S.rad, c: S.core, life: S.life, fade: S.fade });
     } else if (S.k === 'blink') {
       const hl = Math.hypot(dx, dz);
       this.send({ t: 'cs', o: p.id, s: i, x: r2(p.x), y: r2(p.y), z: r2(p.z) });
@@ -263,6 +279,11 @@ class Room {
       p.sh = S.abs; p.shT = S.dur;
       this.send({ t: 'cs', o: p.id, s: i, x: r2(p.x), y: r2(p.y), z: r2(p.z) });
     }
+  }
+  tnEnd(t, hit) {
+    this.tn = this.tn.filter(q => q !== t);
+    if (t.vic) { const v = this.players.get(t.vic); if (v) { v.tw = 0; v.twI = 1.6; } }
+    this.send({ t: 'tnx', id: t.id, x: r2(t.x), z: r2(t.z), h: hit ? 1 : 0 });
   }
   // first tree / wall / crystal the projectile's path crosses this tick (segment vs. vertical cylinder)
   obsHit(ax, ay, az, bx, by, bz, pr) {
@@ -313,6 +334,43 @@ class Room {
       if (p.slow > 0) p.slow -= dt;
       if (p.root > 0) p.root -= dt;
       if (p.burn > 0) { p.burn -= dt; this.dmg(p, 3 * dt, p.burnBy, 'Burning', true); }
+      if (p.tw > 0) p.tw -= dt;
+      if (p.twI > 0) p.twI -= dt;
+      if (p.bhA > 0 && this.t - (p.bhF || 0) >= .5) { const a = p.bhA; p.bhA = 0; p.bhF = this.t; this.dmg(p, a, p.bhBy, 'Black Hole'); }
+    }
+    // tornadoes: roll along the ground like a walker; the first enemy they touch is lifted and twirled
+    const TN = SP[10];
+    for (let i = this.tn.length - 1; i >= 0; i--) {
+      const t = this.tn[i];
+      if (t.st === 1) {
+        const v = this.players.get(t.vic); t.t -= dt;
+        if (!v || !live(v) || t.t <= 0) { this.tnEnd(t, 1); continue; }
+        t.x = v.x; t.z = v.z; continue;
+      }
+      const st = TN.v * dt, nx = t.x + t.dx*st, nz = t.z + t.dz*st, g0 = H(t.x, t.z), g1 = H(nx, nz);
+      let hit = null;
+      for (const p of this.players.values()) if (p.id !== t.o && live(p) && !(p.inv > 0) && !(p.tw > 0) && !(p.twI > 0) && Math.hypot(p.x - nx, p.z - nz) < TN.r + .9 && Math.abs(p.y - g1) < 4.5) { hit = p; break; }
+      if (hit) {
+        t.st = 1; t.vic = hit.id; t.t = TN.twirl; t.x = hit.x; t.z = hit.z; hit.tw = TN.twirl;
+        this.to(hit.id, { t: 'fx', k: 'tw', d: TN.twirl });
+        this.send({ t: 'tnh', id: t.id, v: hit.id });
+        continue;
+      }
+      t.run += st;
+      if ((g1 - g0) / st > 1.3 || this.obsHit(t.x, g0 + 1, t.z, nx, g1 + 1, nz, TN.r * .6) || Math.hypot(nx, nz) > 188 || t.run > TN.life) { this.tnEnd(t, 0); continue; }
+      t.x = nx; t.z = nz;
+    }
+    // black holes: pull is applied client-side from the same centre; damage is decided here
+    const BH = SP[11];
+    for (let i = this.bh.length - 1; i >= 0; i--) {
+      const b = this.bh[i]; b.age += dt;
+      if (b.age >= BH.life) { this.bh.splice(i, 1); this.send({ t: 'bhx', id: b.id }); continue; }
+      const gy = H(b.x, b.z);
+      for (const p of this.players.values()) {
+        if (!live(p) || p.id === b.o || Math.abs(p.y - gy) > 7) continue;
+        const d = Math.hypot(p.x - b.x, p.z - b.z); if (d > BH.rad) continue;
+        p.bhA = (p.bhA || 0) + (d < BH.core ? BH.dCore : BH.dEdge) * dt; p.bhBy = b.o;
+      }
     }
     // projectiles
     for (let i = this.pj.length - 1; i >= 0; i--) {
@@ -388,10 +446,13 @@ class Room {
     const on = [...this.players.values()].filter(p => p.joined && isOn(p));
     const vis = on.filter(p => !p.dead).map(p => ({ id: p.id, n: p.n, c: p.c, x: p.x, y: p.y, z: p.z, r: p.r, m: p.m, hp: Math.round(p.hp), sh: (p.sh > 0 || p.inv > 0) ? 1 : 0, tg: p.tg, sp: p.sp }));
     if (this.t - this.sbT > 1) { this.sbT = this.t; this.sb = on.map(p => [p.n, p.k, p.d]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, 5); }
+    const tn = this.tn.map(t => [t.id, +t.x.toFixed(2), +t.z.toFixed(2)]);
     const W = { ph: 'mg', rd: 1, pt: 0, fu: 0, fs: 'on', fl: 0, on: on.length, al: vis.length, sb: this.sb };
     for (const p of on) {
       const me = { hp: +p.hp.toFixed(1), mn: +p.mana.toFixed(1), sh: Math.round(p.sh), sl: +Math.max(0, p.slow).toFixed(1), rt: +Math.max(0, p.root).toFixed(1), bn: +Math.max(0, p.burn).toFixed(1), bl: p.bag.l, bm: p.bag.m, k: p.k, d: p.d, st: p.streak, dead: p.dead ? 1 : 0 };
-      p.ws.send(JSON.stringify({ t: 'w', p: vis.filter(q => q.id !== p.id), w: W, m: [], me }));
+      const wm = { t: 'w', p: vis.filter(q => q.id !== p.id), w: W, m: [], me };
+      if (tn.length) wm.tn = tn;
+      p.ws.send(JSON.stringify(wm));
     }
   }
 
@@ -405,7 +466,7 @@ class Room {
     } else if (m.t === 's') {
       if (p.dead) return;
       p.x = num(m.x, 250); p.y = num(m.y, 100); p.z = num(m.z, 250); p.r = num(m.r, 20); p.m = m.m ? 1 : 0; p.c = Math.max(0, Math.min(3, m.c | 0));
-      if (magic) { p.tg = this.players.has(m.tg | 0) && (m.tg | 0) !== p.id ? m.tg | 0 : 0; p.sp = Math.max(0, Math.min(9, m.sp | 0)); }
+      if (magic) { p.tg = this.players.has(m.tg | 0) && (m.tg | 0) !== p.id ? m.tg | 0 : 0; p.sp = Math.max(0, Math.min(SP.length - 1, m.sp | 0)); }
     } else if (m.t === 'chat') {
       const now = Date.now();
       if (!p.joined || now - (p.lc || 0) < 800) return;
@@ -462,7 +523,7 @@ function removePlayer(room, p) {
 }
 function newPlayer(id, sid, ws, mode) {
   return { id, sid, ws, n: 'Player', c: 0, x: 0, y: 1.5, z: 0, r: 0, m: 0, dead: false, joined: false, tg: 0, sp: 0,
-    hp: 100, mana: 100, sh: 0, shT: 0, slow: 0, root: 0, burn: 0, inv: 0, bag: { l: 1, m: 1 }, cd: [], k: 0, d: 0, streak: 0, respT: 0 };
+    hp: 100, mana: 100, sh: 0, shT: 0, slow: 0, root: 0, burn: 0, inv: 0, tw: 0, twI: 0, bhA: 0, bag: { l: 1, m: 1 }, cd: (() => { const c = []; c[11] = Date.now() + SP[11].lock*1000; return c; })(), k: 0, d: 0, streak: 0, respT: 0 };
 }
 
 const server = http.createServer((q, r) => {
@@ -496,7 +557,7 @@ wss.on('connection', (ws, req) => {
   }
   const hi = { t: 'hi', id: p.id, room: room.id, max: MAX, mode, resumed };
   if (mode === 'magic') {
-    Object.assign(hi, { tod: (Date.now() - room.born) / 1000, deco: DECO.spec, sp: SP.map(s => [s.cost, s.cd]), pots: room.pots.map(q => [q.x, q.z, q.k, q.on]), sx: p.x, sz: p.z, dead: p.dead ? 1 : 0 });
+    Object.assign(hi, { tod: (Date.now() - room.born) / 1000, deco: DECO.spec, sp: SP.map(s => [s.cost, s.cd]), bu: p.bu ? 1 : 0, cdl: [10, 11].map(i => +Math.max(0, ((p.cd[i] || 0) - Date.now()) / 1000).toFixed(1)), pots: room.pots.map(q => [q.x, q.z, q.k, q.on]), sx: p.x, sz: p.z, dead: p.dead ? 1 : 0 });
   } else {
     Object.assign(hi, { items: room.items, taken: { c: [...room.taken.c], a: [...room.taken.a], w: [...room.taken.w] }, dead: p.dead ? 1 : 0 });
   }
