@@ -42,7 +42,7 @@ const CH = [
 // ---- shared spell book (every champion uses the same 12 spells; switch pages to reach them) ----
 const SPELLS = [
   { n: 'Fireball', ic: '🔥', k: 'line', cd: 4, mp: 40, rng: 26, w: 1.5, spd: 34, dmg: [60, 14], ap: .6, ty: 'm', splash: 3.4, col: 0xff6a1a, d: 'Fiery orb that explodes on impact, hurting nearby foes.', lv: 1 },
-  { n: 'Prism Beam', ic: '🌈', k: 'line', cd: 9, mp: 70, rng: 34, w: 1.7, spd: 150, pierce: 1, dmg: [90, 20], ap: .8, ty: 'm', col: 0xff7af0, d: 'Piercing beam. Hits everything in a line.', lv: 1 },
+  { n: 'Prism Beam', ic: '🌈', k: 'line', chg: .8, cd: 9, mp: 70, rng: 34, w: 1.7, spd: 150, pierce: 1, dmg: [90, 20], ap: .8, ty: 'm', col: 0xff7af0, d: 'Piercing beam. Hits everything in a line.', lv: 1 },
   { n: 'Water Orb', ic: '💧', k: 'line', cd: 3, mp: 28, rng: 24, w: 1.4, spd: 30, dmg: [35, 8], ap: .4, ty: 'm', slow: [40, 2], col: 0x4aa8ff, d: 'Soaking orb. Slows its target.', lv: 1 },
   { n: 'Arcane Trap', ic: '🪤', k: 'trap', cd: 10, mp: 50, rng: 24, r: 3.4, arm: 1, life: 30, dmg: [45, 10], ap: .4, ty: 'm', root: 2, col: 0xc070ff, d: 'Hidden rune. Roots the first foe who steps on it.', lv: 1 },
   { n: 'Thunder', ic: '⚡', k: 'circle', cd: 8, mp: 60, rng: 30, r: 4.5, delay: 1, dmg: [85, 18], ap: .7, ty: 'm', stun: .4, col: 0xfff060, d: 'Lightning strikes a chosen spot after a short delay.', lv: 1 },
@@ -371,12 +371,12 @@ class Game {
     h.mp -= ab.mp; if (fxs.mref) h.mp = Math.min(h.maxmp, h.mp + ab.mp * fxs.mref);
     h.cd[i] = this.t + ab.cd * (1 - h.cdr); h.rc = 0; h.f = Math.atan2(dz, dx);
     if (fxs.surge) { h.haste = [Math.max(h.haste[1] > this.t ? h.haste[0] : 0, 25), this.t + 1.5]; this.emit({ k: 'ifx', f: 'surge', id: h.id, x: r1(h.x), z: r1(h.z) }, h.x, h.z); }
-    const fx = { k: 'cast', id: h.id, i, c: h.ch, x: r1(h.x), z: r1(h.z), dx: r1(dx), dz: r1(dz) };
+    const fx = { k: 'cast', sk: h.skin | 0, id: h.id, i, c: h.ch, x: r1(h.x), z: r1(h.z), dx: r1(dx), dz: r1(dz) };
     switch (ab.k) {
       case 'line': {
         const n = ab.n || 1, sp = ab.spread || 0;
         for (let q = 0; q < n; q++) { const a = Math.atan2(dz, dx) + (q - (n - 1) / 2) * sp, ddx = Math.cos(a), ddz = Math.sin(a);
-          this.pj.push({ id: this.nid++, team: h.team, o: h, x: h.x + ddx * 1.5, z: h.z + ddz * 1.5, dx: ddx, dz: ddz, spd: ab.spd, left: ab.rng, w: ab.w, dmg, ty: ab.ty || 'm', ab, col: ab.col, hit: new Set(), c: h.ch, i, ox: h.x, oz: h.z }); }
+          this.pj.push({ id: this.nid++, team: h.team, o: h, x: h.x + ddx * 1.5, z: h.z + ddz * 1.5, dx: ddx, dz: ddz, spd: ab.spd, left: ab.rng, w: ab.w, dmg, ty: ab.ty || 'm', ab, col: ab.col, hit: new Set(), c: h.ch, i, ox: h.x, oz: h.z, wait: ab.chg || 0 }); }
         break;
       }
       case 'circle': {
@@ -522,7 +522,7 @@ class Game {
   tickProj(dt) {
     for (let i = this.q.length - 1; i >= 0; i--) if (this.q[i].t <= this.t) { const f = this.q.splice(i, 1)[0]; f.fn(); }
     for (let i = this.pj.length - 1; i >= 0; i--) {
-      const p = this.pj[i], st = Math.min(p.left, p.spd * dt), nx = p.x + p.dx * st, nz = p.z + p.dz * st; let hit = null;
+      const p = this.pj[i]; if (p.wait > 0) { p.wait -= dt; continue; } const st = Math.min(p.left, p.spd * dt), nx = p.x + p.dx * st, nz = p.z + p.dz * st; let hit = null;
       for (const e of this.foes(p.team)) { if (e.kind || p.hit.has(e.id)) continue; if (distSeg(e.x, e.z, p.x, p.z, nx, nz) < p.w + (e.rad || .8)) { hit = e; break; } }
       if (blockedAt(nx, nz)) { this.pj.splice(i, 1); continue; }
       p.x = nx; p.z = nz; p.left -= st;
@@ -641,7 +641,7 @@ class Game {
       case 'mv': if (!h.dead && h.stun <= now && !h.dash) { h.chase = 0; h.dir = null; h.rc = 0; h.path = findPath(h.x, h.z, clamp(+m.x || 0, -145, 145), clamp(+m.z || 0, -145, 145)); } break;
       case 'dir': h.dir = [clamp(+m.x || 0, -1, 1), clamp(+m.z || 0, -1, 1)]; h.dirT = now; break;
       case 'atk': if (!h.dead) { let tg = m.id ? this.byId(m.id | 0) : null; if (!tg) { let bd = 1e9; const rng = CH[h.ch].rng + 2.5; for (const e of this.foes(h.team)) { if (e.kind && !this.targetable(e)) continue; const d = hyp(e.x - h.x, e.z - h.z) - (e.kind ? e.r : 0); const w = d - (e.cls === 'h' ? 3 : 0); if (d < rng && w < bd) { tg = e; bd = w; } } } if (tg && tg.team !== h.team) { h.chase = tg.id; h.dir = null; h.path = []; } } break;
-      case 'sk': this.cast(h, m.i | 0, +m.x || h.x, +m.z || h.z, m.id | 0); break;
+      case 'sk': h.skin = (m.sk | 0) % 3; this.cast(h, m.i | 0, +m.x || h.x, +m.z || h.z, m.id | 0); break;
       case 'rc': if (!h.dead && !h.rc && h.stun <= now) { h.rc = 10; h.path = []; h.chase = 0; h.dir = null; this.emit({ k: 'rcs', id: h.id, x: r1(h.x), z: r1(h.z) }, h.x, h.z, h.team); } break;
       case 'buy': { const it = m.it | 0, d = ITEMS[it]; if (!d || h.dead && false) break; const f = FOUNT[h.team]; if (!(h.dead || hyp(h.x - f[0], h.z - f[1]) < FR + 10)) { this.to(p, { t: 'ev', k: 'msg', s: 'You can only shop at your base (or while dead).' }); break; }
         if (h.gold < d[2]) { this.to(p, { t: 'ev', k: 'msg', s: 'Not enough gold.' }); break; } if (it === 0) { h.gold -= d[2]; h.pot = (h.pot > now ? h.pot : now) + 6; h.hp = Math.min(h.maxhp, h.hp + 0); break; }
@@ -660,7 +660,7 @@ class Game {
       for (const h of this.heroes) if (h.team === team || (!h.dead && this.seen(team, h.x, h.z, h))) H.push(this.hv(h));
       for (const m of this.minions) if (m.team === team || this.seen(team, m.x, m.z, m)) M.push([m.id, m.kd, m.team, r1(m.x), r1(m.z), Math.round(m.hp), Math.round(m.maxhp), r1(m.f)]);
       for (const m of this.mons) if (this.seen(team, m.x, m.z)) J.push([m.id, m.type, r1(m.x), r1(m.z), Math.round(m.hp), Math.round(m.maxhp), r1(m.f), m.tg ? 1 : 0]);
-      for (const p of this.pj) if (p.team === team || this.seen(team, p.x, p.z)) P.push([p.id, p.c, p.i, r1(p.x), r1(p.z), r1(p.dx), r1(p.dz), p.team]);
+      for (const p of this.pj) if (!(p.wait > 0) && (p.team === team || this.seen(team, p.x, p.z))) P.push([p.id, p.c, p.i, r1(p.x), r1(p.z), r1(p.dx), r1(p.dz), p.team]);
       const TR = this.traps.filter(x => x.team === team).map(x => [x.id, r1(x.x), r1(x.z), x.r, this.t >= x.arm ? 1 : 0]);
       const BH = this.bhs.filter(x => x.team === team || this.seen(team, x.x, x.z)).map(x => [x.id, r1(x.x), r1(x.z), x.r, x.core, r1(Math.max(0, x.t0 + x.life - this.t)), x.team, r1(this.t - x.t0)]);
       out.push({ H, M, J, P, TR, BH });
@@ -670,7 +670,7 @@ class Game {
   broadcast() {
     if (!this.players.size) return;
     const snaps = this.snapshot(), bl = this.t % 1 < .1 ? this.blds.map(b => [b.id, Math.round(b.hp), b.alive ? 1 : 0]) : null;
-    const zn = this.zn.length ? this.zn.map(z => [z.id, r1(z.x), r1(z.z), z.r, r1(z.t), z.team]) : null;
+    const zn = this.zn.length ? this.zn.map(z => [z.id, r1(z.x), r1(z.z), z.r, r1(z.t), z.team, SPELLS.indexOf(z.ab)]) : null;
     for (const p of this.players.values()) {
       const h = p.hero; if (!h) continue; const s = snaps[h.team];
       const me = { hp: Math.round(h.hp), mhp: h.maxhp, mp: Math.round(h.mp), mmp: h.maxmp, g: Math.round(h.gold), xp: Math.round(h.xp), xn: need(h.lvl), l: h.lvl, cd: h.cd.map(c => Math.max(0, r1(c - this.t))), cdt: h.cd.map((c, i) => 0), it: h.items.slice(), x: r1(h.x), z: r1(h.z), rt: h.dead ? r1(h.respT) : 0, rc: r1(h.rc), ap: h.ap, ad: Math.round(h.ad), ar: Math.round(h.ar), mr: Math.round(h.mr), ms: r1(h.ms0), cdr: Math.round(h.cdr * 100), k: h.k, d: h.d, a: h.a, cs: h.cs, pot: h.pot > this.t ? 1 : 0, bf: Object.entries(h.buffs).filter(e => e[1] > this.t).map(e => [e[0], Math.round(e[1] - this.t)]), dr: this.drag[h.team], dd: this.drag[1 - h.team] };
@@ -720,7 +720,7 @@ let tk = 0;
 setInterval(() => {
   tk++;
   for (const g of games.values()) {
-    try { g.tick(DT * SPEED); if (tk % 2 === 0) g.broadcast(); } catch (e) { console.error('tick error', e); }
+    try { g.tick(DT * SPEED); g.broadcast(); } catch (e) { console.error('tick error', e); }
     if (!g.players.size) { g.idle += DT; if (g.idle > 30) { games.delete(g.id); console.log('Closed rift game', g.id); } } else g.idle = 0;
   }
 }, 50);
