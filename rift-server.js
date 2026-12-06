@@ -42,7 +42,7 @@ const CH = [
 // ---- shared spell book (every champion uses the same 12 spells; switch pages to reach them) ----
 const SPELLS = [
   { n: 'Fireball', ic: '🔥', k: 'line', cd: 4, mp: 40, rng: 26, w: 1.5, spd: 34, dmg: [60, 14], ap: .6, ty: 'm', splash: 3.4, col: 0xff6a1a, d: 'Fiery orb that explodes on impact, hurting nearby foes.', lv: 1 },
-  { n: 'Prism Beam', ic: '🌈', k: 'line', chg: .8, cd: 9, mp: 70, rng: 34, w: 1.7, spd: 150, pierce: 1, dmg: [90, 20], ap: .8, ty: 'm', col: 0xff7af0, d: 'Piercing beam. Hits everything in a line.', lv: 1 },
+  { n: 'Prism Beam', ic: '🌈', k: 'line', chg: .8, beam: 1, cd: 9, mp: 70, rng: 34, w: 1.7, spd: 150, pierce: 1, dmg: [90, 20], ap: .8, ty: 'm', col: 0xff7af0, d: 'Piercing beam. Hits everything in a line.', lv: 1 },
   { n: 'Water Orb', ic: '💧', k: 'line', cd: 3, mp: 28, rng: 24, w: 1.4, spd: 30, dmg: [35, 8], ap: .4, ty: 'm', slow: [40, 2], col: 0x4aa8ff, d: 'Soaking orb. Slows its target.', lv: 1 },
   { n: 'Arcane Trap', ic: '🪤', k: 'trap', cd: 10, mp: 50, rng: 24, r: 3.4, arm: 1, life: 30, dmg: [45, 10], ap: .4, ty: 'm', root: 2, col: 0xc070ff, d: 'Hidden rune. Roots the first foe who steps on it.', lv: 1 },
   { n: 'Thunder', ic: '⚡', k: 'circle', cd: 8, mp: 60, rng: 30, r: 4.5, delay: 1, dmg: [85, 18], ap: .7, ty: 'm', stun: .4, col: 0xfff060, d: 'Lightning strikes a chosen spot after a short delay.', lv: 1 },
@@ -159,6 +159,23 @@ const ROCKS = [];
 })();
 const BUSHES = (() => { const a = [], seen = new Set(); for (const [x, z, r] of BUSH_HALF) for (const f of [p => p, neg, ref2, p => neg(ref2(p))]) { const q = f([x, z]), k = Math.round(q[0]) + ',' + Math.round(q[1]); if (!seen.has(k)) { seen.add(k); a.push([q[0], q[1], r]); } } return a; })();
 const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (const [kk, p] of [[k, [x, z]], [CAMP_MIR[k], ref2([x, z])]]) { a.push([kk, p[0], p[1]]); a.push([kk, -p[0], -p[1]]); } a.push(['dragon', 45, 45], ['baron', -45, -45]); return a; })();
+// ---- hiding groves: dense trees / stone clusters in the jungle (type 1 = trees, 2 = stones). Units inside are hidden unless the enemy has an ally nearby/inside. ----
+(function buildGroves() {
+  let a = 424242; const rn = () => (a = (a * 16807) % 2147483647) / 2147483647, mk = [p => p, neg, ref2, p => neg(ref2(p))], list = [];
+  for (let tries = 0, n = 0; tries < 6000 && n < 9; tries++) {
+    const x = (rn() * 2 - 1) * 135, z = (rn() * 2 - 1) * 135, r = 5.5 + rn() * 2.5, type = n % 3 === 2 ? 2 : 1;
+    if (Math.abs(x - z) < 26 || Math.abs(x + z) < 18 || blockedAt(x, z)) continue;
+    const imgs = mk.map(f => f([x, z])); let bad = false;
+    for (const [px, pz] of imgs) {
+      if (hyp(px - NEX[0][0], pz - NEX[0][1]) < 48 || hyp(px - NEX[1][0], pz - NEX[1][1]) < 48) bad = true;
+      for (const poly of Object.values(LANES)) if (distPoly(px, pz, poly) < LANE_W / 2 + r + 4) bad = true;
+      for (const c of CAMPS) if (hyp(px - c[1], pz - c[2]) < r + 10) bad = true;
+      for (const b of BUSHES) if (hyp(px - b[0], pz - b[1]) < b[2] + r + 4) bad = true;
+    }
+    if (bad) continue; n++;
+    for (const [px, pz] of imgs) BUSHES.push([Math.round(px), Math.round(pz), Math.round(r * 10) / 10, type]);
+  }
+})();
 // walking helpers
 function lineClear(ax, az, bx, bz) { const L = hyp(bx - ax, bz - az), n = Math.ceil(L / 1); for (let i = 1; i <= n; i++) { const t = i / n; if (blockedAt(ax + (bx - ax) * t, az + (bz - az) * t)) return false; } return true; }
 function nearestFree(i, j) { for (let r = 0; r < 12; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) if (Math.max(Math.abs(di), Math.abs(dj)) === r && !blockedCell(i + di, j + dj)) return [i + di, j + dj]; return null; }
@@ -268,7 +285,7 @@ class Game {
     let ok = false; for (const s of this.vs[team]) if ((s[0] - x) ** 2 + (s[1] - z) ** 2 < s[2] * s[2]) { ok = true; break; }
     if (!ok) return false;
     if (e) for (const b of BUSHES) if ((x - b[0]) ** 2 + (z - b[1]) ** 2 < b[2] * b[2]) {
-      let any = false; for (const s of this.vs[team]) { if (s[2] > 20) { if ((s[0] - b[0]) ** 2 + (s[1] - b[1]) ** 2 < (b[2] + 1) ** 2 || (s[0] - x) ** 2 + (s[1] - z) ** 2 < 36) any = true; } else if ((s[0] - x) ** 2 + (s[1] - z) ** 2 < 25) any = true; }
+      let any = false; for (const s of this.vs[team]) { if (s[2] > 20) { if ((s[0] - b[0]) ** 2 + (s[1] - b[1]) ** 2 < (b[2] + 1) ** 2 || (s[0] - x) ** 2 + (s[1] - z) ** 2 < 36) any = true; } else if ((s[0] - x) ** 2 + (s[1] - z) ** 2 < 25 || (s[0] - b[0]) ** 2 + (s[1] - b[1]) ** 2 < b[2] * b[2]) any = true; }
       return any;
     }
     return true;
@@ -495,7 +512,7 @@ class Game {
       if (d.w && d.dmg) for (const e of this.foes(h.team)) if (!d.hit.has(e.id) && !e.kind && hyp(e.x - h.x, e.z - h.z) < d.w + (e.rad || .8)) { d.hit.add(e.id); this.hitEffects(h, e, d.ab, d.dmg); }
       if (d.left <= .01 || !ok) h.dash = null; return;
     }
-    if (h.dir && t - h.dirT < .18 && (h.dir[0] || h.dir[1])) {
+    if (h.dir && t - h.dirT < .5 && (h.dir[0] || h.dir[1])) {
       const l = hyp(h.dir[0], h.dir[1]) || 1, dx = h.dir[0] / l, dz = h.dir[1] / l; h.rc = 0; h.f = Math.atan2(dz, dx); h.chase = 0; h.path = []; stepMove(h, dx, dz, ms * dt); return;
     }
     if (h.chase) {
@@ -524,7 +541,9 @@ class Game {
   tickProj(dt) {
     for (let i = this.q.length - 1; i >= 0; i--) if (this.q[i].t <= this.t) { const f = this.q.splice(i, 1)[0]; f.fn(); }
     for (let i = this.pj.length - 1; i >= 0; i--) {
-      const p = this.pj[i]; if (p.wait > 0) { p.wait -= dt; continue; } const st = Math.min(p.left, p.spd * dt), nx = p.x + p.dx * st, nz = p.z + p.dz * st; let hit = null;
+      const p = this.pj[i]; if (p.wait > 0) { p.wait -= dt; if (p.wait > 0) continue; if (p.ab.beam) { p.beam = 1; p.life = .9; } }
+      if (p.beam) { const ex = p.x + p.dx * p.ab.rng, ez = p.z + p.dz * p.ab.rng; for (const e of this.foes(p.team)) { if (p.hit.has(e.id)) continue; const rad = e.kind ? (e.r || 2) : (e.rad || .8); if (distSeg(e.x, e.z, p.x, p.z, ex, ez) < p.w + rad) { p.hit.add(e.id); this.hitEffects(p.o, e, p.ab, p.dmg, { ox: p.ox, oz: p.oz }); this.emit({ k: 'ph', x: r1(e.x), z: r1(e.z), c: p.col, big: 1 }, e.x, e.z); } } p.life -= dt; if (p.life <= 0) this.pj.splice(i, 1); continue; }
+      const st = Math.min(p.left, p.spd * dt), nx = p.x + p.dx * st, nz = p.z + p.dz * st; let hit = null;
       for (const e of this.foes(p.team)) { if (e.kind || p.hit.has(e.id)) continue; if (distSeg(e.x, e.z, p.x, p.z, nx, nz) < p.w + (e.rad || .8)) { hit = e; break; } }
       if (blockedAt(nx, nz)) { this.pj.splice(i, 1); continue; }
       p.x = nx; p.z = nz; p.left -= st;
@@ -663,7 +682,7 @@ class Game {
       for (const h of this.heroes) if (h.team === team || (!h.dead && this.seen(team, h.x, h.z, h))) H.push(this.hv(h));
       for (const m of this.minions) if (m.team === team || this.seen(team, m.x, m.z, m)) M.push([m.id, m.kd, m.team, r1(m.x), r1(m.z), Math.round(m.hp), Math.round(m.maxhp), r1(m.f)]);
       for (const m of this.mons) if (this.seen(team, m.x, m.z)) J.push([m.id, m.type, r1(m.x), r1(m.z), Math.round(m.hp), Math.round(m.maxhp), r1(m.f), m.tg ? 1 : 0]);
-      for (const p of this.pj) if (!(p.wait > 0) && (p.team === team || this.seen(team, p.x, p.z))) P.push([p.id, p.c, p.i, r1(p.x), r1(p.z), r1(p.dx), r1(p.dz), p.team]);
+      for (const p of this.pj) if (!(p.wait > 0) && !p.beam && (p.team === team || this.seen(team, p.x, p.z))) P.push([p.id, p.c, p.i, r1(p.x), r1(p.z), r1(p.dx), r1(p.dz), p.team]);
       const TR = this.traps.filter(x => x.team === team).map(x => [x.id, r1(x.x), r1(x.z), x.r, this.t >= x.arm ? 1 : 0]);
       const BH = this.bhs.filter(x => x.team === team || this.seen(team, x.x, x.z)).map(x => [x.id, r1(x.x), r1(x.z), x.r, x.core, r1(Math.max(0, x.t0 + x.life - this.t)), x.team, r1(this.t - x.t0)]);
       out.push({ H, M, J, P, TR, BH });
