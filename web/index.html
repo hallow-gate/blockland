@@ -460,7 +460,7 @@ let gm='surv';
 {const md=$('modes');[['surv','🌙 Night Survival','Survive 10 nights'],['magic','🔮 Magic Arena','10 spells · potions · PvP']].forEach(([k,t,d])=>{
  const b=document.createElement('button');b.className='mode'+(k=='surv'?' sel':'');b.innerHTML='<b>'+t+'</b><small>'+d+'</small>';
  b.onclick=()=>{gm=k;md.querySelectorAll('.mode').forEach(x=>x.classList.toggle('sel',x===b))};md.appendChild(b)});
- const rb=document.createElement('button');rb.className='mode';rb.innerHTML='<b>⚔️ Rift Arena 5v5</b><small>MOBA · own server</small>';rb.onclick=()=>showMsg('Maintenance',2000);md.appendChild(rb)}
+ const rb=document.createElement('button');rb.className='mode';rb.innerHTML='<b>⚔️ Rift Arena 5v5</b><small>MOBA · 5v5</small>';rb.onclick=()=>{location.href='rift-arena.html'};md.appendChild(rb)}
 
 // ===== Magic Arena =====
 const SPI=['🔥','🌈','💧','🪤','⚡','❄️','🌀','🛡️','💨','☄️','🌪️','🕳️'];
