@@ -148,7 +148,8 @@ const ROCKS = [];
           if (hyp(x - NEX[0][0], z - NEX[0][1]) < 38 || hyp(x - NEX[1][0], z - NEX[1][1]) < 38) continue;
           let bad = false; for (const [o, p2] of Object.entries(LANES)) if (o !== ln && distPoly(x, z, p2) < LANE_W / 2 + 3.5) bad = true;
           if (bad || Math.abs(x) > 143 || Math.abs(z) > 143) continue;
-          ROCKS.push([r1(x), r1(z), r1(3.1 + ((k * 7 + side * 3) % 5) * .16)]);
+
+                  ROCKS.push([r1(x), r1(z), r1(3.1 + ((k * 7 + side * 3) % 5) * .16)]);
         }
       }
     }
@@ -298,7 +299,8 @@ class Game {
   }
   targetable(b) {
     if (!b.kind) return true;
-    if (b.kind === 't' && b.tier > 0 && b.tier < 3) { const prev = this.blds.find(q => q.team === b.team && q.lane === b.lane && q.tier === b.tier - 1); return !prev || !prev.alive; }
+
+      if (b.kind === 't' && b.tier > 0 && b.tier < 3) { const prev = this.blds.find(q => q.team === b.team && q.lane === b.lane && q.tier === b.tier - 1); return !prev || !prev.alive; }
     if (b.kind === 't' && b.lane === 'nex') return this.blds.some(q => q.team === b.team && q.kind === 'i' && !q.alive);
     if (b.kind === 'i') { const prev = this.blds.find(q => q.team === b.team && q.lane === b.lane && q.tier === 2); return !prev || !prev.alive; }
     if (b.kind === 'n') return this.blds.filter(q => q.team === b.team && q.lane === 'nex' && q.kind === 't' && q.alive).length === 0;
@@ -448,7 +450,7 @@ class Game {
   }
   // ---------- main tick ----------
   tick(dt) {
-    this.tk++; if (this.phase === 'end') { this.endT -= dt; if (this.endT <= 0) this.reset(); this.flushHeroes(dt); return; }
+        this.tk++; if (this.phase === 'end') { this.endT -= dt; if (this.endT <= 0) this.reset(); this.flushHeroes(dt); return; }
     if (this.phase === 'lobby') { this.pre -= dt; if (this.pre <= 0) { this.phase = 'play'; this.ann('start'); } this.flushHeroes(dt); return; }
     this.t += dt; const t = this.t;
     this.prepVision();
@@ -493,7 +495,7 @@ class Game {
       if (d.w && d.dmg) for (const e of this.foes(h.team)) if (!d.hit.has(e.id) && !e.kind && hyp(e.x - h.x, e.z - h.z) < d.w + (e.rad || .8)) { d.hit.add(e.id); this.hitEffects(h, e, d.ab, d.dmg); }
       if (d.left <= .01 || !ok) h.dash = null; return;
     }
-    if (h.dir && t - h.dirT < .5 && (h.dir[0] || h.dir[1])) {
+    if (h.dir && t - h.dirT < .18 && (h.dir[0] || h.dir[1])) {
       const l = hyp(h.dir[0], h.dir[1]) || 1, dx = h.dir[0] / l, dz = h.dir[1] / l; h.rc = 0; h.f = Math.atan2(dz, dx); h.chase = 0; h.path = []; stepMove(h, dx, dz, ms * dt); return;
     }
     if (h.chase) {
@@ -598,7 +600,8 @@ class Game {
     if (tg && (tg.dead || tg.hp <= 0 || hyp(tg.x - b.x, tg.z - b.z) > b.range + 1)) { tg = null; b.stk = 0; }
     if (!tg || this.tk % 8 === 0) {
       let best = null, bd = 1e9; for (const e of this.minions) if (e.team !== b.team) { const d = hyp(e.x - b.x, e.z - b.z); if (d < b.range && d < bd) { best = e; bd = d; } }
-      if (!best) for (const e of this.heroes) if (e.team !== b.team && !e.dead) { const d = hyp(e.x - b.x, e.z - b.z); if (d < b.range && d < bd) { best = e; bd = d; } }
+
+          if (!best) for (const e of this.heroes) if (e.team !== b.team && !e.dead) { const d = hyp(e.x - b.x, e.z - b.z); if (d < b.range && d < bd) { best = e; bd = d; } }
       if (best && best !== tg) { tg = best; b.stk = 0; }
     }
     b.tg = tg ? tg.id : 0;
@@ -639,7 +642,7 @@ class Game {
     const h = p.hero; if (!h || this.phase === 'end') return; const now = this.t;
     switch (m.t) {
       case 'mv': if (!h.dead && h.stun <= now && !h.dash) { h.chase = 0; h.dir = null; h.rc = 0; h.path = findPath(h.x, h.z, clamp(+m.x || 0, -145, 145), clamp(+m.z || 0, -145, 145)); } break;
-      case 'dir': h.dir = [clamp(+m.x || 0, -1, 1), clamp(+m.z || 0, -1, 1)]; h.dirT = now; break;
+      case 'dir': { const dx = clamp(Number.isFinite(+m.x) ? +m.x : 0, -1, 1), dz = clamp(Number.isFinite(+m.z) ? +m.z : 0, -1, 1); h.dirT = now; if (hyp(dx, dz) < .06) h.dir = null; else { h.dir = [dx, dz]; h.path = []; h.chase = 0; h.rc = 0; } break; }
       case 'atk': if (!h.dead) { let tg = m.id ? this.byId(m.id | 0) : null; if (!tg) { let bd = 1e9; const rng = CH[h.ch].rng + 2.5; for (const e of this.foes(h.team)) { if (e.kind && !this.targetable(e)) continue; const d = hyp(e.x - h.x, e.z - h.z) - (e.kind ? e.r : 0); const w = d - (e.cls === 'h' ? 3 : 0); if (d < rng && w < bd) { tg = e; bd = w; } } } if (tg && tg.team !== h.team) { h.chase = tg.id; h.dir = null; h.path = []; } } break;
       case 'sk': h.skin = (m.sk | 0) % 3; this.cast(h, m.i | 0, +m.x || h.x, +m.z || h.z, m.id | 0); break;
       case 'rc': if (!h.dead && !h.rc && h.stun <= now) { h.rc = 10; h.path = []; h.chase = 0; h.dir = null; this.emit({ k: 'rcs', id: h.id, x: r1(h.x), z: r1(h.z) }, h.x, h.z, h.team); } break;
@@ -725,3 +728,4 @@ setInterval(() => {
   }
 }, 50);
 server.listen(process.env.PORT || 3100, () => console.log('Rift Arena server on port', process.env.PORT || 3100));
+                                                                                                                                                                                
