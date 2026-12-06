@@ -677,7 +677,7 @@ class Game {
   // ---------- outbound ----------
   hv(h) { return [h.id, h.team, h.ch, r1(h.x), r1(h.z), Math.round(h.hp), h.maxhp, h.lvl, (h.dead ? 1 : 0) | (h.rc > 0 ? 2 : 0) | (h.stun > this.t ? 4 : 0) | (h.slow[1] > this.t ? 8 : 0) | (h.hz ? 16 : 0) | (h.sh[1] > this.t && h.sh[0] > 0 ? 32 : 0) | (h.haste[1] > this.t ? 64 : 0) | (h.dash ? 128 : 0) | (h.air > this.t ? 256 : 0) | (h.root > this.t ? 512 : 0), r1(h.f), h.mp ? Math.round(h.mp) : 0, h.maxmp]; }
   snapshot() {
-    this.prepVision(); const out = [];
+    if (this.phase !== 'play') this.prepVision(); const out = [];
     for (const team of [0, 1]) {
       const H = [], M = [], J = [], P = [];
       for (const h of this.heroes) if (h.team === team || (!h.dead && this.seen(team, h.x, h.z, h))) H.push(this.hv(h));
@@ -696,7 +696,7 @@ class Game {
     const zn = this.zn.length ? this.zn.map(z => [z.id, r1(z.x), r1(z.z), z.r, r1(z.t), z.team, SPELLS.indexOf(z.ab)]) : null;
     for (const p of this.players.values()) {
       const h = p.hero; if (!h) continue; const s = snaps[h.team];
-      const me = { hp: Math.round(h.hp), mhp: h.maxhp, mp: Math.round(h.mp), mmp: h.maxmp, g: Math.round(h.gold), xp: Math.round(h.xp), xn: need(h.lvl), l: h.lvl, cd: h.cd.map(c => Math.max(0, r1(c - this.t))), cdt: h.cd.map((c, i) => 0), it: h.items.slice(), x: r1(h.x), z: r1(h.z), rt: h.dead ? r1(h.respT) : 0, rc: r1(h.rc), ap: h.ap, ad: Math.round(h.ad), ar: Math.round(h.ar), mr: Math.round(h.mr), ms: r1(h.ms0), cdr: Math.round(h.cdr * 100), k: h.k, d: h.d, a: h.a, cs: h.cs, pot: h.pot > this.t ? 1 : 0, bf: Object.entries(h.buffs).filter(e => e[1] > this.t).map(e => [e[0], Math.round(e[1] - this.t)]), dr: this.drag[h.team], dd: this.drag[1 - h.team] };
+      const me = { hp: Math.round(h.hp), mhp: h.maxhp, mp: Math.round(h.mp), mmp: h.maxmp, g: Math.round(h.gold), xp: Math.round(h.xp), xn: need(h.lvl), l: h.lvl, cd: h.cd.map(c => Math.max(0, r1(c - this.t))), it: h.items.slice(), x: r1(h.x), z: r1(h.z), rt: h.dead ? r1(h.respT) : 0, rc: r1(h.rc), ap: h.ap, ad: Math.round(h.ad), ar: Math.round(h.ar), mr: Math.round(h.mr), ms: r1(h.ms0), cdr: Math.round(h.cdr * 100), k: h.k, d: h.d, a: h.a, cs: h.cs, pot: h.pot > this.t ? 1 : 0, bf: Object.entries(h.buffs).filter(e => e[1] > this.t).map(e => [e[0], Math.round(e[1] - this.t)]), dr: this.drag[h.team], dd: this.drag[1 - h.team] };
       const o = { t: 's', T: r1(this.t), ph: this.phase, pre: r1(this.pre), h: s.H, m: s.M, j: s.J, p: s.P, me, ev: this.msg[h.team].length ? this.msg[h.team] : undefined, bd: bl || undefined, zn: zn || undefined, tr: s.TR.length ? s.TR : undefined, bh: s.BH.length ? s.BH : undefined, kl: this.kills };
       this.to(p, o);
     }
@@ -727,6 +727,7 @@ wss.on('connection', (ws, req) => {
   ws.on('message', d => {
     const now = Date.now(); ws.tok = Math.min(120, ws.tok + (now - ws.lt) / 1000 * 80); ws.lt = now; if (ws.tok < 1) return; ws.tok--; ws.isAlive = true;
     let m; try { m = JSON.parse(d); } catch { return; } if (!m || typeof m !== 'object') return;
+    if (m.t === 'pg') { try { ws.send(JSON.stringify({ t: 'pg', c: m.c })); } catch (e) {} return; }
     if (p && p.ws !== ws) return;
     if (m.t === 'j' && !p) {
       game = assign(); p = { id: pid++, sid, ws, hero: null }; const name = String(m.n || 'Player').replace(/[<>&]/g, '').slice(0, 16) || 'Player';
@@ -743,7 +744,7 @@ let tk = 0;
 setInterval(() => {
   tk++;
   for (const g of games.values()) {
-    try { g.tick(DT * SPEED); g.broadcast(); } catch (e) { console.error('tick error', e); }
+    try { g.tick(DT * SPEED); if ((tk & 1) === 0) g.broadcast(); } catch (e) { console.error('tick error', e); }
     if (!g.players.size) { g.idle += DT; if (g.idle > 30) { games.delete(g.id); console.log('Closed rift game', g.id); } } else g.idle = 0;
   }
 }, 50);
