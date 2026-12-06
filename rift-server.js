@@ -5,7 +5,7 @@
 const http = require('http');
 const { WebSocketServer } = require('ws');
 
-const SPEED = +process.env.SPEED || 1, DT = .05, MAXH = 10, GRACE = 15000, PRE = +process.env.PRE_S || 25;
+const SPEED = +process.env.SPEED || 1, DT = .05, MAXH = 10, GRACE = 45000, PRE = +process.env.PRE_S || 25;
 const hyp = Math.hypot, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const r1 = v => Math.round(v * 10) / 10;
 
@@ -46,7 +46,7 @@ const SPELLS = [
   { n: 'Water Orb', ic: '💧', k: 'line', cd: 3, mp: 28, rng: 24, w: 1.4, spd: 30, dmg: [35, 8], ap: .4, ty: 'm', slow: [40, 2], col: 0x4aa8ff, d: 'Soaking orb. Slows its target.', lv: 1 },
   { n: 'Arcane Trap', ic: '🪤', k: 'trap', cd: 10, mp: 50, rng: 24, r: 3.4, arm: 1, life: 30, dmg: [45, 10], ap: .4, ty: 'm', root: 2, col: 0xc070ff, d: 'Hidden rune. Roots the first foe who steps on it.', lv: 1 },
   { n: 'Thunder', ic: '⚡', k: 'circle', cd: 8, mp: 60, rng: 30, r: 4.5, delay: 1, dmg: [85, 18], ap: .7, ty: 'm', stun: .4, col: 0xfff060, d: 'Lightning strikes a chosen spot after a short delay.', lv: 1 },
-  { n: 'Frost Shards', ic: '❄️', k: 'line', cd: 6, mp: 46, rng: 22, w: .9, spd: 42, n: 3, spread: .13, dmg: [26, 6], ap: .3, ty: 'm', slow: [25, 1.5], col: 0xbdf0ff, d: 'A fan of three icy shards.', lv: 1 },
+  { n: 'Frost Shards', ic: '❄️', k: 'line', cd: 6, mp: 46, rng: 22, w: .9, spd: 42, cnt: 3, spread: .13, dmg: [26, 6], ap: .3, ty: 'm', slow: [25, 1.5], col: 0xbdf0ff, d: 'A fan of three icy shards.', lv: 1 },
   { n: 'Wind Blink', ic: '🌀', k: 'flash', cd: 12, mp: 40, dist: 14, col: 0x9affd0, d: 'Blink forward. Stops at walls.', lv: 1 },
   { n: 'Aegis', ic: '🛡️', k: 'shield', cd: 14, mp: 55, sh: [100, 20], ap: .6, dur: 4, col: 0x8be4ff, d: 'Barrier that absorbs damage.', lv: 1 },
   { n: 'Gust', ic: '💨', k: 'line', cd: 7, mp: 36, rng: 20, w: 1.8, spd: 38, dmg: [18, 4], ap: .2, ty: 'm', kb: 9, col: 0xd8f8ff, d: 'Blast of wind that shoves foes back.', lv: 1 },
@@ -214,14 +214,14 @@ function stepMove(u, dx, dz, d) {
 // ============================================================ game
 const need = l => 200 + 90 * l;
 const MAP_MSG = (() => ({ lanes: LANES, nex: NEX, fount: FOUNT, fr: FR, rocks: ROCKS, bushes: BUSHES, camps: CAMPS, lw: LANE_W }))();
-const DEFS_MSG = JSON.stringify({ ch: CH.map(c => ({ n: c.n, role: c.role, col: c.col, rng: c.rng, ms: c.ms, hp: c.hp[0], ad: c.ad[0] })), sp: SPELLS.map(x => ({ n: x.n, ic: x.ic, k: x.k, cd: x.cd, mp: x.mp, rng: x.rng || 0, r: x.r || 0, w: x.w || 0, dist: x.dist || 0, col: x.col, d: x.d, lv: x.lv || 1, core: x.core || 0, torn: x.torn ? 1 : 0, n3: x.n || 1, spread: x.spread || 0 })), items: ITEMS });
+const DEFS_MSG = JSON.stringify({ ch: CH.map(c => ({ n: c.n, role: c.role, col: c.col, rng: c.rng, ms: c.ms, hp: c.hp[0], ad: c.ad[0] })), sp: SPELLS.map(x => ({ n: x.n, ic: x.ic, k: x.k, cd: x.cd, mp: x.mp, rng: x.rng || 0, r: x.r || 0, w: x.w || 0, dist: x.dist || 0, col: x.col, d: x.d, lv: x.lv || 1, core: x.core || 0, torn: x.torn ? 1 : 0, n3: x.cnt || 1, spread: x.spread || 0 })), items: ITEMS });
 
 class Game {
   constructor(id) {
     this.id = id; this.players = new Map(); this.born = Date.now(); this.idle = 0; this.reset();
   }
   reset() {
-    this.t = 0; this.phase = 'lobby'; this.pre = PRE; this.nid = 1; this.winner = -1; this.endT = 0; this.tk = 0;
+    this.t = 0; this.clk = this.clk || 0; this.phase = 'lobby'; this.pre = PRE; this.nid = 1; this.winner = -1; this.endT = 0; this.tk = 0;
     this.minions = []; this.mons = []; this.blds = []; this.pj = []; this.zn = []; this.q = []; this.traps = []; this.bhs = []; this.camps = []; this.spawnQ = [];
     this.wave = 0; this.nextWave = 20; this.kills = [0, 0]; this.drag = [0, 0]; this.baronBuff = [0, 0]; this.firstBlood = false; this.msg = [[], []];
     this.vs = [[], []]; this.goldT = 0; this.heroes = [];
@@ -378,10 +378,10 @@ class Game {
   foes(team) { return this.heroes.filter(h => h.team !== team && !h.dead).concat(this.minions.filter(m => m.team !== team), this.mons, this.blds.filter(b => b.team !== team && b.alive && this.targetable(b))); }
   allUnits() { return this.heroes.filter(h => !h.dead).concat(this.minions, this.mons); }
   byId(id) { return this.heroes.find(h => h.id === id) || this.minions.find(m => m.id === id) || this.mons.find(m => m.id === id) || this.blds.find(b => b.id === id); }
-  to(p, o) { if (p && p.ws && p.ws.readyState === 1) { try { p.ws.send(JSON.stringify(o)); } catch (e) {} } }
+  to(p, o) { if (p && p.ws && p.ws.readyState === 1 && (o.t !== 's' || p.ws.bufferedAmount < 262144)) { try { p.ws.send(JSON.stringify(o)); } catch (e) {} } }
   // ---------- spells ----------
   cast(h, i, ax, az, tid) {
-    if (h.dead || h.stun > this.t || i < 0 || i >= SPELLS.length || this.phase === 'end') return;
+    if (h.dead || h.stun > this.t || i < 0 || i >= SPELLS.length || this.phase !== 'play') return;
     const ab = SPELLS[i]; if (h.cd[i] > this.t || h.mp < ab.mp) return;
     if (h.lvl < (ab.lv || 1)) { if (h.p) this.to(h.p, { t: 'ev', k: 'msg', s: ab.n + ' unlocks at level ' + ab.lv }); return; }
     let dx = ax - h.x, dz = az - h.z, dl = hyp(dx, dz); if (dl < .01) { dx = Math.cos(h.f); dz = Math.sin(h.f); dl = 1; }
@@ -393,7 +393,7 @@ class Game {
     const fx = { k: 'cast', sk: h.skin | 0, id: h.id, i, c: h.ch, x: r1(h.x), z: r1(h.z), dx: r1(dx), dz: r1(dz) };
     switch (ab.k) {
       case 'line': {
-        const n = ab.n || 1, sp = ab.spread || 0;
+        const n = ab.cnt || 1, sp = ab.spread || 0;
         for (let q = 0; q < n; q++) { const a = Math.atan2(dz, dx) + (q - (n - 1) / 2) * sp, ddx = Math.cos(a), ddz = Math.sin(a);
           this.pj.push({ id: this.nid++, team: h.team, o: h, x: h.x + ddx * 1.5, z: h.z + ddz * 1.5, dx: ddx, dz: ddz, spd: ab.spd, left: ab.rng, w: ab.w, dmg, ty: ab.ty || 'm', ab, col: ab.col, hit: new Set(), c: h.ch, i, ox: h.x, oz: h.z, wait: ab.chg || 0 }); }
         break;
@@ -467,8 +467,8 @@ class Game {
   }
   // ---------- main tick ----------
   tick(dt) {
-        this.tk++; if (this.phase === 'end') { this.endT -= dt; if (this.endT <= 0) this.reset(); this.flushHeroes(dt); return; }
-    if (this.phase === 'lobby') { this.pre -= dt; if (this.pre <= 0) { this.phase = 'play'; this.ann('start'); } this.flushHeroes(dt); return; }
+        this.tk++; this.clk += dt; if (this.phase === 'end') { this.endT -= dt; if (this.endT <= 0) this.reset(); this.flushHeroes(dt); return; }
+    if (this.phase === 'lobby') { this.pre -= dt; if (this.pre <= 0) { this.phase = 'play'; this.ann('start'); } for (const h of this.heroes) { if (!h.bot) this.tickHero(h, dt); else if (!h.dead) this.regenBase(h, dt); } return; }
     this.t += dt; const t = this.t;
     this.prepVision();
     this.goldT += dt; if (this.goldT >= 1) { this.goldT -= 1; for (const h of this.heroes) if (!h.dead) h.gold += 2.2; }
@@ -497,6 +497,7 @@ class Game {
     const t = this.t;
     if (h.dead) { h.respT -= dt; if (h.respT <= 0) { h.dead = false; const f = FOUNT[h.team]; h.x = f[0] + rnd(-4, 4); h.z = f[1] + rnd(-4, 4); this.calc(h); h.hp = h.maxhp; h.mp = h.maxmp; h.stun = 0; h.root = 0; h.air = 0; h.bn = null; h.kb = null; h.slow = [0, 0]; h.sh = [0, 0]; h.hitBy.clear(); this.emit({ k: 'resp', id: h.id, x: r1(h.x), z: r1(h.z) }, h.x, h.z, h.team); } return; }
     if (h.dirty) this.calc(h);
+    if (blockedAt(h.x, h.z)) { const c = nearestFree(cellOf(h.x), cellOf(h.z)); if (c) { h.x = c[0] * CS - GO + 1; h.z = c[1] * CS - GO + 1; h.path = []; h.kb = null; } }
     h.hp = Math.min(h.maxhp, h.hp + h.hpr * dt); h.mp = Math.min(h.maxmp, h.mp + h.mpr * dt);
     if (h.pot > t) h.hp = Math.min(h.maxhp, h.hp + 120 / 6 * dt);
     this.regenBase(h, dt);
@@ -512,7 +513,7 @@ class Game {
       if (d.w && d.dmg) for (const e of this.foes(h.team)) if (!d.hit.has(e.id) && !e.kind && hyp(e.x - h.x, e.z - h.z) < d.w + (e.rad || .8)) { d.hit.add(e.id); this.hitEffects(h, e, d.ab, d.dmg); }
       if (d.left <= .01 || !ok) h.dash = null; return;
     }
-    if (h.dir && t - h.dirT < .5 && (h.dir[0] || h.dir[1])) {
+    if (h.dir && this.clk - h.dirT < .8 && (h.dir[0] || h.dir[1])) {
       const l = hyp(h.dir[0], h.dir[1]) || 1, dx = h.dir[0] / l, dz = h.dir[1] / l; h.rc = 0; h.f = Math.atan2(dz, dx); h.chase = 0; h.path = []; stepMove(h, dx, dz, ms * dt); return;
     }
     if (h.chase) {
@@ -542,7 +543,7 @@ class Game {
     for (let i = this.q.length - 1; i >= 0; i--) if (this.q[i].t <= this.t) { const f = this.q.splice(i, 1)[0]; f.fn(); }
     for (let i = this.pj.length - 1; i >= 0; i--) {
       const p = this.pj[i]; if (p.wait > 0) { p.wait -= dt; if (p.wait > 0) continue; if (p.ab.beam) { p.beam = 1; p.life = .9; } }
-      if (p.beam) { const ex = p.x + p.dx * p.ab.rng, ez = p.z + p.dz * p.ab.rng; for (const e of this.foes(p.team)) { if (p.hit.has(e.id)) continue; const rad = e.kind ? (e.r || 2) : (e.rad || .8); if (distSeg(e.x, e.z, p.x, p.z, ex, ez) < p.w + rad) { p.hit.add(e.id); this.hitEffects(p.o, e, p.ab, p.dmg, { ox: p.ox, oz: p.oz }); this.emit({ k: 'ph', x: r1(e.x), z: r1(e.z), c: p.col, big: 1 }, e.x, e.z); } } p.life -= dt; if (p.life <= 0) this.pj.splice(i, 1); continue; }
+      if (p.beam) { const ex = p.x + p.dx * p.ab.rng, ez = p.z + p.dz * p.ab.rng; for (const e of this.foes(p.team)) { if (p.hit.has(e.id)) continue; const rad = e.kind ? (e.r || 2) : (e.rad || .8); if (distSeg(e.x, e.z, p.x, p.z, ex, ez) < p.w + rad + .6) { p.hit.add(e.id); this.hitEffects(p.o, e, p.ab, p.dmg, { ox: p.ox, oz: p.oz }); this.emit({ k: 'ph', x: r1(e.x), z: r1(e.z), c: p.col, big: 1 }, e.x, e.z); } } p.life -= dt; if (p.life <= 0) this.pj.splice(i, 1); continue; }
       const st = Math.min(p.left, p.spd * dt), nx = p.x + p.dx * st, nz = p.z + p.dz * st; let hit = null;
       for (const e of this.foes(p.team)) { if (e.kind || p.hit.has(e.id)) continue; if (distSeg(e.x, e.z, p.x, p.z, nx, nz) < p.w + (e.rad || .8)) { hit = e; break; } }
       if (blockedAt(nx, nz)) { this.pj.splice(i, 1); continue; }
@@ -661,7 +662,7 @@ class Game {
     const h = p.hero; if (!h || this.phase === 'end') return; const now = this.t;
     switch (m.t) {
       case 'mv': if (!h.dead && h.stun <= now && !h.dash) { h.chase = 0; h.dir = null; h.rc = 0; h.path = findPath(h.x, h.z, clamp(+m.x || 0, -145, 145), clamp(+m.z || 0, -145, 145)); } break;
-      case 'dir': { const dx = clamp(Number.isFinite(+m.x) ? +m.x : 0, -1, 1), dz = clamp(Number.isFinite(+m.z) ? +m.z : 0, -1, 1); h.dirT = now; if (hyp(dx, dz) < .06) h.dir = null; else { h.dir = [dx, dz]; h.path = []; h.chase = 0; h.rc = 0; } break; }
+      case 'dir': { const dx = clamp(Number.isFinite(+m.x) ? +m.x : 0, -1, 1), dz = clamp(Number.isFinite(+m.z) ? +m.z : 0, -1, 1); h.dirT = this.clk; if (hyp(dx, dz) < .06) h.dir = null; else { h.dir = [dx, dz]; h.path = []; h.chase = 0; h.rc = 0; } break; }
       case 'atk': if (!h.dead) { let tg = m.id ? this.byId(m.id | 0) : null; if (!tg) { let bd = 1e9; const rng = CH[h.ch].rng + 2.5; for (const e of this.foes(h.team)) { if (e.kind && !this.targetable(e)) continue; const d = hyp(e.x - h.x, e.z - h.z) - (e.kind ? e.r : 0); const w = d - (e.cls === 'h' ? 3 : 0); if (d < rng && w < bd) { tg = e; bd = w; } } } if (tg && tg.team !== h.team) { h.chase = tg.id; h.dir = null; h.path = []; } } break;
       case 'sk': h.skin = (m.sk | 0) % 3; this.cast(h, m.i | 0, +m.x || h.x, +m.z || h.z, m.id | 0); break;
       case 'rc': if (!h.dead && !h.rc && h.stun <= now) { h.rc = 10; h.path = []; h.chase = 0; h.dir = null; this.emit({ k: 'rcs', id: h.id, x: r1(h.x), z: r1(h.z) }, h.x, h.z, h.team); } break;
