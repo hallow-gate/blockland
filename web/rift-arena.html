@@ -651,7 +651,7 @@ function onSnap(m){
   for(const id in ent.z)if(!zs.has(+id)){delete ent.z[id];BL.zoneEnd(+id);shake(.5)}
   const ts=new Set();if(m.tr)for(const x of m.tr){ts.add(x[0]);if(!ent.tr[x[0]]){ent.tr[x[0]]=1;BL.trapNew(x[0],x[1],x[2],1)}}
   for(const id in ent.tr)if(!ts.has(+id)){delete ent.tr[id];BL.trapEnd(+id,0,0,0)}
-  const bs=new Set();if(m.bh)for(const b of m.bh){bs.add(b[0]);if(!ent.bh[b[0]]){ent.bh[b[0]]=1;BL.bhNew(b[0],b[1],b[2],b[3],b[4])}}
+  const bs=new Set();if(m.bh)for(const b of m.bh){bs.add(b[0]);if(!ent.bh[b[0]]){ent.bh[b[0]]=1;BL.bhNew(b[0],b[1],b[2],b[3],b[4])}if(b[5]<=0&&ent.bh[b[0]]===1){ent.bh[b[0]]=2;BL.bhEnd(b[0])}}
   for(const id in ent.bh)if(!bs.has(+id)){delete ent.bh[id];BL.bhEnd(+id)}
   for(const id in ent.bh)if(!bs.has(+id)){entG.remove(ent.bh[id]);delete ent.bh[id]}
   if(m.bd)for(const b of m.bd){const o=bldObjs[b[0]];if(!o)continue;o.hp=b[1];if(b[2]&&!o.alive){o.alive=true;o.g.visible=true}if(o.bar)setBar(o.g,o.hp/o.max)}
@@ -997,7 +997,7 @@ const __cf3=castFx;castFx=function(e){__cf3(e);const sk=DEF.sp[e.i];if(!sk||!(sk
   for(let i=1;i<=6;i++)puff(e.x+e.dx*L*i/6,1.5,e.z+e.dz*L*i/6,cols[i%7],4,3,.5,.5,1);shake(.3)};
 const BL=(function(RIFT){
 
-var dist;const BASEF=()=>innerWidth/innerHeight<1.2?52:MOB?42:38;const S=new THREE.Group();S.renderOrder=9;const H=()=>0,pos={x:0,y:0,z:0};
+var dist;const BASEF=()=>innerWidth/innerHeight<1.2?52:MOB?42:38;const S=new THREE.Group();S.renderOrder=9;const H=(x,z)=>{/* ground height under an effect: base terrace tiers and river bridges sit above the lane, so ground decals must clear them */if(x===undefined||typeof MAP=='undefined'||!MAP||!MAP.nex)return 0;for(let t=0;t<2;t++){const n=MAP.nex[t],f=MAP.fount[t],d=Math.hypot(x-(n[0]+f[0])/2,z-(n[1]+f[1])/2);if(d<9.5)return 1.45;if(d<11.5)return .9;if(d<13.5)return .45}return Math.abs(x-z)<17?.5:0},pos={x:0,y:0,z:0};
 const TG={bl:new THREE.IcosahedronGeometry(1,1)};let FXT=null,dead=false,mode='magic',twT=0;
 const sfx=()=>{},tone=()=>{},wind=()=>{},showMsg=()=>{},boxG=new THREE.BoxGeometry(1,1,1),tmpC=new THREE.Color(),bhv={style:{}};
 const TNS=new Map(),BHS=new Map();let potT=0;
@@ -1359,12 +1359,12 @@ function mkBH(m){
  for(let i=0;i<260;i++)b.ds.push({r:core+Math.random()*(R*3.4-core),th:Math.random()*6.28,h:.2+Math.random()*4.5,sz:.35+Math.random()*.6});
  S.add(g);return b}
 function onBh(m){const b=mkBH(m);BHS.set(m.id,b);
- castRing(m.x,m.z,0x9a5cff);scorch(m.x,m.z,9,7);
+ castRing(m.x,m.z,0x9a5cff);
  for(let i=0;i<10;i++)setTimeout(()=>{const a=Math.random()*6.28;inward(m.x+Math.cos(a)*3,b.y0+1.5,m.z+Math.sin(a)*3,0xb890ff)},i*60);
  tone(70,28,1.4,'sawtooth',.28,m.x,m.z);tone(900,60,1.1,'sine',.12,m.x,m.z);wind(2.2,.3,60,140,m.x,m.z,.7);
  if(m.o!=myId){const r=remotes.get(m.o);if(r)r.ca={sp:11,t:0,acc:0}}else showMsg('🕳️ Black Hole opened — it holds for 5 seconds',2200,'#c9f')}
 function onBhx(m){const b=BHS.get(m.id);if(!b||b.dying!=null)return;b.dying=0;b.flash=1;tone(420,40,1.1,'sine',.2,b.x,b.z);wind(1.6,.28,500,70,b.x,b.z,.9);
- setTimeout(()=>{boom(b.x,b.y0+1.5,b.z,0xb890ff,9);burst(b.x,b.y0+1.5,b.z,0xcdb3ff,24,20,1.2,.5,0)},350)}
+ setTimeout(()=>{scorch(b.x,b.z,9,7);boom(b.x,b.y0+1.5,b.z,0xb890ff,9);burst(b.x,b.y0+1.5,b.z,0xcdb3ff,24,20,1.2,.5,0)},b.fade*1000+60)}
 const lerp3=(o,i,a,b,t)=>{o[i]=a[0]+(b[0]-a[0])*t;o[i+1]=a[1]+(b[1]-a[1])*t;o[i+2]=a[2]+(b[2]-a[2])*t};
 function bhTick(dt){const uK=ptK(),lum=1-.6*NI;let pullU=0,lead=null;
  for(const [id,b] of BHS){
@@ -1449,7 +1449,7 @@ function zoneEnd(id){const z=ZR[id];if(!z)return;S.remove(z.g);disposeFx(z.g);if
   if(z.sp===4){thunderBolt(z.x,0,z.z);scorch(z.x,z.z,3,3)}else{boom(z.x,1,z.z,0xff3a1a,9);burst(z.x,2,z.z,0xffb04a,30,16,1,.6);crater(z.x,z.z)}}
 function trapNew(id,x,z,own){const g=new THREE.Group(),m1=am(0xb45cff,own?.9:.55),r1=new THREE.Mesh(ringG,m1),r2=new THREE.Mesh(ringG,am(0xff7bff,own?.7:.35)),d=new THREE.Mesh(discG,am(0x7a3fd6,.18));r1.scale.setScalar(3.2);r2.scale.setScalar(2);d.scale.setScalar(3.2);g.add(r1,r2,d);g.position.set(x,.25,z);S.add(g);TRP[id]={g,r2,t:0}}
 function trapEnd(id,fired,x,z){const t=TRP[id];if(t){S.remove(t.g);disposeFx(t.g);delete TRP[id]}if(fired)boom(x,1.2,z,0xb45cff,3.2)}
-function bhNew(id,x,z,r,core){BHR[id]=1;onBh({id:'r'+id,x,z,r,c:core,o:-1})}
+function bhNew(id,x,z,r,core){BHR[id]=1;onBh({id:'r'+id,x,z,r,c:core,o:-1,fade:1.2,life:5})}
 function bhEnd(id){delete BHR[id];onBhx({id:'r'+id})}
 function tick(dt){myId=RIFT.id;const me=RIFT.ent.h[myId];if(me&&me.x!==null){pos.x=me.x;pos.z=me.z}fxDt=dt;potT+=dt;
   fxTick(dt);boomL.intensity=Math.max(0,boomL.intensity-dt*7);beamTex().flow.offset.y-=dt*6;for(const b of BM.values())beamCharge(b,dt);
