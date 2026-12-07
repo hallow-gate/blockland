@@ -281,8 +281,12 @@ class Game {
     for (const m of this.minions) this.vs[m.team].push([m.x, m.z, 17]);
     for (const b of this.blds) if (b.alive) this.vs[b.team].push([b.x, b.z, b.kind === 't' ? 20 : 16]);
   }
+  // A unit hit by an enemy hero's spell is revealed to that team for a moment, even inside a bush or behind a wall.
+  reveal(tgt, srcTeam, secs = 2.5) { if (!tgt || tgt.team == null || tgt.team === srcTeam) return; if (!tgt.rev) tgt.rev = [0, 0]; tgt.rev[srcTeam] = Math.max(tgt.rev[srcTeam], this.t + secs); }
   seen(team, x, z, e) {
-    let ok = false; for (const s of this.vs[team]) if ((s[0] - x) ** 2 + (s[1] - z) ** 2 < s[2] * s[2]) { ok = true; break; }
+    if (e && e.rev && e.rev[team] > this.t) return true;
+    // walls (cliff rocks) block line of sight for units, so you can hide behind them; anything within 6 units is always spotted
+    let ok = false; for (const s of this.vs[team]) { const d2 = (s[0] - x) ** 2 + (s[1] - z) ** 2; if (d2 < s[2] * s[2] && (!e || d2 < 36 || lineClear(s[0], s[1], x, z))) { ok = true; break; } }
     if (!ok) return false;
     if (e) for (const b of BUSHES) if ((x - b[0]) ** 2 + (z - b[1]) ** 2 < b[2] * b[2]) {
       let any = false; for (const s of this.vs[team]) { if (s[2] > 20) { if ((s[0] - b[0]) ** 2 + (s[1] - b[1]) ** 2 < (b[2] + 1) ** 2 || (s[0] - x) ** 2 + (s[1] - z) ** 2 < 36) any = true; } else if ((s[0] - x) ** 2 + (s[1] - z) ** 2 < 25 || (s[0] - b[0]) ** 2 + (s[1] - b[1]) ** 2 < b[2] * b[2]) any = true; }
@@ -297,6 +301,7 @@ class Game {
   dealDmg(src, tgt, amt, ty, o = {}) {
     if (tgt.dead || tgt.alive === false || tgt.hp <= 0) return 0;
     if (tgt.kind && !this.targetable(tgt)) return 0;
+    if (src && src.cls === 'h' && tgt.cls) this.reveal(tgt, src.team);
     if (tgt.kind === 'i' || tgt.kind === 't' || tgt.kind === 'n') { if (src && src.cls === 'h') { /* ok */ } }
     let res = ty === 'm' ? (tgt.mr || 0) : ty === 'p' ? (tgt.ar || 0) : 0;
     if (ty === 'm' && src && src.mpen) res *= 1 - src.mpen;
@@ -557,7 +562,7 @@ class Game {
       p.x = nx; p.z = nz; p.left -= st;
       if (hit) {
         p.hit.add(hit.id);
-        if (p.ab.torn) { hit.stun = Math.max(hit.stun || 0, this.t + 2); hit.air = this.t + 2; hit.path = []; hit.dash = null; this.emit({ k: 'twl', id: hit.id, x: r1(hit.x), z: r1(hit.z) }, hit.x, hit.z); this.pj.splice(i, 1); continue; }
+        if (p.ab.torn) { this.reveal(hit, p.team); hit.stun = Math.max(hit.stun || 0, this.t + 2); hit.air = this.t + 2; hit.path = []; hit.dash = null; this.emit({ k: 'twl', id: hit.id, x: r1(hit.x), z: r1(hit.z) }, hit.x, hit.z); this.pj.splice(i, 1); continue; }
         this.hitEffects(p.o, hit, p.ab, p.dmg, { ox: p.ox, oz: p.oz });
         if (p.ab.splash) for (const e of this.foes(p.team)) if (!e.kind && e !== hit && hyp(e.x - hit.x, e.z - hit.z) < p.ab.splash + (e.rad || .8)) this.hitEffects(p.o, e, Object.assign({}, p.ab, { slow: null, stun: null, kb: 0 }), p.dmg * .65, { ox: hit.x, oz: hit.z });
         this.emit({ k: 'ph', x: r1(hit.x), z: r1(hit.z), c: p.col, big: p.ab.splash ? 1 : 0 }, hit.x, hit.z);
