@@ -51,7 +51,7 @@ const SPELLS = [
   { n: 'Aegis', ic: '🛡️', k: 'shield', cd: 14, mp: 55, sh: [100, 20], ap: .6, dur: 4, col: 0x8be4ff, d: 'Barrier that absorbs damage.', lv: 1 },
   { n: 'Gust', ic: '💨', k: 'line', cd: 7, mp: 36, rng: 20, w: 1.8, spd: 38, dmg: [18, 4], ap: .2, ty: 'm', kb: 9, col: 0xd8f8ff, d: 'Blast of wind that shoves foes back.', lv: 1 },
   { n: 'Meteor', ic: '☄️', k: 'circle', cd: 40, mp: 110, rng: 40, r: 8, delay: 1.6, dmg: [190, 35], ap: .9, ty: 'm', kb: 7, stun: .5, col: 0xff8a2a, d: 'Huge impact. Damages and knocks back. Unlocks at level 3.', lv: 3 },
-  { n: 'Tornado', ic: '🌪️', k: 'line', torn: 1, cd: 14, mp: 70, rng: 22, w: 1.7, spd: 12, col: 0xcfe8ef, d: 'Walks the ground like a person. Lifts and twirls the first foe for 2s (no damage). Unlocks at level 2.', lv: 2 },
+  { n: 'Tornado', ic: '🌪️', k: 'line', torn: 1, cd: 14, mp: 70, rng: 22, w: 1.7, spd: 12, dmg: [40, 8], ap: .4, ty: 'm', col: 0xcfe8ef, d: 'Rolls through walls, towers and minions (damaging minions). Stops on the first enemy champion: lifts, stuns and twirls it for 2s (no damage). Unlocks at level 2.', lv: 2 },
   { n: 'Black Hole', ic: '🕳️', k: 'bh', cd: 120, mp: 150, rng: 36, r: 11, core: 2.8, life: 5, dEdge: [10, .8], dCore: [16, 1.2], ap: .15, col: 0x9a5aff, d: 'Flat gravity well. Drags foes in: ~50 dmg at the rim, ~80 at the core over 5s. Unlocks at level 6.', lv: 6 },
 ];
 for (const c of CH) c.sk = SPELLS;
@@ -544,9 +544,16 @@ class Game {
     for (let i = this.pj.length - 1; i >= 0; i--) {
       const p = this.pj[i]; if (p.wait > 0) { p.wait -= dt; if (p.wait > 0) continue; if (p.ab.beam) { p.beam = 1; p.life = .9; } }
       if (p.beam) { const ex = p.x + p.dx * p.ab.rng, ez = p.z + p.dz * p.ab.rng; for (const e of this.foes(p.team)) { if (p.hit.has(e.id)) continue; const rad = e.kind ? (e.r || 2) : (e.rad || .8); if (distSeg(e.x, e.z, p.x, p.z, ex, ez) < p.w + rad + .6) { p.hit.add(e.id); this.hitEffects(p.o, e, p.ab, p.dmg, { ox: p.ox, oz: p.oz }); this.emit({ k: 'ph', x: r1(e.x), z: r1(e.z), c: p.col, big: 1 }, e.x, e.z); } } p.life -= dt; if (p.life <= 0) this.pj.splice(i, 1); continue; }
-      const st = Math.min(p.left, p.spd * dt), nx = p.x + p.dx * st, nz = p.z + p.dz * st; let hit = null;
-      for (const e of this.foes(p.team)) { if (e.kind || p.hit.has(e.id)) continue; if (distSeg(e.x, e.z, p.x, p.z, nx, nz) < p.w + (e.rad || .8)) { hit = e; break; } }
-      if (blockedAt(nx, nz)) { this.pj.splice(i, 1); continue; }
+      const st = Math.min(p.left, p.spd * dt), nx = p.x + p.dx * st, nz = p.z + p.dz * st; let hit = null, hitT = 1e9; const torn = !!p.ab.torn, thru = [];
+      // Projectiles ignore walls and towers/nexus entirely. They stop on the first enemy (champion, minion, jungle monster) along their path.
+      for (const e of this.foes(p.team)) {
+        if (e.kind || p.hit.has(e.id)) continue;
+        if (distSeg(e.x, e.z, p.x, p.z, nx, nz) >= p.w + (e.rad || .8)) continue;
+        if (torn && e.cls !== 'h') { if (e.cls === 'm') thru.push(e); continue; }   // tornado: rolls through minions (damaging them) and monsters
+        const tt = (e.x - p.x) * p.dx + (e.z - p.z) * p.dz;                          // nearest along the path wins
+        if (tt < hitT) { hitT = tt; hit = e; }
+      }
+      for (const e of thru) { p.hit.add(e.id); this.hitEffects(p.o, e, Object.assign({}, p.ab, { torn: 0 }), p.dmg, { ox: p.ox, oz: p.oz }); this.emit({ k: 'ph', x: r1(e.x), z: r1(e.z), c: p.col, big: 0 }, e.x, e.z); }
       p.x = nx; p.z = nz; p.left -= st;
       if (hit) {
         p.hit.add(hit.id);
