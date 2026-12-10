@@ -233,7 +233,7 @@ class Game {
     for (const team of [0, 1]) { const p = NEX[team]; this.blds.push({ id: this.nid++, kind: 'n', team, lane: 'nex', tier: 9, x: p[0], z: p[1], alive: true, hp: 4500, maxhp: 4500, ar: 40, mr: 40, r: 4.5 }); }
     for (const b of this.blds) { b.range = 16; b.dmg = b.kind === 't' ? 125 : 0; }
     for (let i = 0; i < CAMPS.length; i++) { const [kind, x, z] = CAMPS[i]; this.camps.push({ kind, x, z, mons: [], respT: CAMP_FIRST[kind], id: i }); }
-    for (const p of this.players.values()) this.heroes.push(p.hero);
+    for (const p of this.players.values()) { this.heroes.push(p.hero); if (p.hero && p.hero.id >= this.nid) this.nid = p.hero.id + 1; }   // FIX: never hand out an id a returning human hero already owns
     for (const team of [0, 1]) for (let s = 0; s < 5; s++) if (!this.heroes.some(h => h.team === team && h.slot === s)) this.heroes.push(this.mkHero(team, s, Math.floor(Math.random() * CH.length), 'Bot ' + CH[0].n, true));
     for (const h of this.heroes) { const hum = h.p; if (hum) this.resetHero(h); }
     for (const h of this.heroes) if (h.bot && !h.fresh) this.resetHero(h);
@@ -308,10 +308,11 @@ class Game {
     amt *= 100 / (100 + Math.max(0, res)); if (src && src.dmgMul) amt *= src.dmgMul;
     if (tgt.cls === 'h') {
       if (tgt.sh[0] > 0 && tgt.sh[1] > this.t) { const a = Math.min(tgt.sh[0], amt); tgt.sh[0] -= a; amt -= a; }
-      tgt.rc = 0; tgt.lastDmg = this.t; if (src) tgt.hitBy.set(src.id, this.t);
+      tgt.rc = 0; tgt.lastDmg = this.t; if (src && src.cls === 'h') tgt.hitBy.set(src.id, this.t);
     }
     amt = Math.max(0, amt); if (amt <= 0) return 0;
     tgt.hp -= amt;
+    if (tgt.cls === 'j' && src && src.cls === 'h') { tgt.hit = this.t; if (!tgt.back) { tgt.tg = src.id; for (const o of tgt.camp.mons) if (!o.tg) o.tg = src.id; } }   // FIX: aggro on being hit
     if (tgt.cls === 'h' && tgt.hp > 0 && tgt.fx && tgt.fx.ward && tgt.hp < tgt.maxhp * .3 && this.t > (tgt.wardT || 0)) { tgt.wardT = this.t + 45; tgt.sh = [120 + tgt.ap * .5, this.t + 3]; this.emit({ k: 'ifx', f: 'ward', id: tgt.id, x: r1(tgt.x), z: r1(tgt.z) }, tgt.x, tgt.z); }
     if (ty === 'p' && src && src.cls && tgt.fx && tgt.fx.thorns && !o.noref && tgt.hp > 0 && src.hp > 0) { this.dealDmg(tgt, src, amt * tgt.fx.thorns, 'm', { noref: 1 }); this.emit({ k: 'ifx', f: 'thorn', id: src.id, x: r1(src.x), z: r1(src.z) }, src.x, src.z); }
     if (src && src.cls === 'h' && tgt.cls === 'h') src.hitBy.set(tgt.id, this.t);
@@ -673,7 +674,7 @@ class Game {
   onMsg(p, m) {
     const h = p.hero; if (!h || this.phase === 'end') return; const now = this.t;
     switch (m.t) {
-      case 'mv': if (!h.dead && h.stun <= now && !h.dash) { h.chase = 0; h.dir = null; h.rc = 0; h.path = findPath(h.x, h.z, clamp(+m.x || 0, -145, 145), clamp(+m.z || 0, -145, 145)); } break;
+      case 'mv': if (this.clk - (h.mvT || 0) < .04) break; h.mvT = this.clk; if (!h.dead && h.stun <= now && !h.dash) { h.chase = 0; h.dir = null; h.rc = 0; h.path = findPath(h.x, h.z, clamp(+m.x || 0, -145, 145), clamp(+m.z || 0, -145, 145)); } break;
       case 'dir': { const dx = clamp(Number.isFinite(+m.x) ? +m.x : 0, -1, 1), dz = clamp(Number.isFinite(+m.z) ? +m.z : 0, -1, 1); h.dirT = this.clk; if (hyp(dx, dz) < .06) h.dir = null; else { h.dir = [dx, dz]; h.path = []; h.chase = 0; h.rc = 0; } break; }
       case 'atk': if (!h.dead) { let tg = m.id ? this.byId(m.id | 0) : null; if (!tg) { let bd = 1e9; const rng = CH[h.ch].rng + 2.5; for (const e of this.foes(h.team)) { if (e.kind && !this.targetable(e)) continue; const d = hyp(e.x - h.x, e.z - h.z) - (e.kind ? e.r : 0); const w = d - (e.cls === 'h' ? 3 : 0); if (d < rng && w < bd) { tg = e; bd = w; } } } if (tg && tg.team !== h.team) { h.chase = tg.id; h.dir = null; h.path = []; } } break;
       case 'sk': h.skin = (m.sk | 0) % 3; this.cast(h, m.i | 0, +m.x || h.x, +m.z || h.z, m.id | 0); break;
@@ -752,13 +753,19 @@ wss.on('connection', (ws, req) => {
   ws.on('error', () => {});
 });
 setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; try { ws.ping(); } catch {} } }, 8000);
-let tk = 0;
+let tk = 0, lastLoop = Date.now(), acc = 0;
+// FIX: setInterval(50) fires late when the host CPU is shared (free tiers), and every late tick made the whole game run slower than
+// real time (rubber-banding). Run a fixed 20 Hz step but catch up on missed steps (max 4 per wake-up).
 setInterval(() => {
-  tk++;
-  for (const g of games.values()) {
-    try { g.tick(DT * SPEED); if ((tk & 1) === 0) g.broadcast(); } catch (e) { console.error('tick error', e); }
-    if (!g.players.size) { g.idle += DT; if (g.idle > 30) { games.delete(g.id); console.log('Closed rift game', g.id); } } else g.idle = 0;
+  const now = Date.now(); acc = Math.min(acc + (now - lastLoop), 400); lastLoop = now;
+  let steps = 0;
+  while (acc >= DT * 1000 - 1 && steps++ < 4) {
+    acc -= DT * 1000; tk++;
+    for (const g of games.values()) {
+      try { g.tick(DT * SPEED); if ((tk & 1) === 0 && (acc < DT * 1000 - 1 || steps >= 4)) g.broadcast(); } catch (e) { console.error('tick error', e); }
+      if (!g.players.size) { g.idle += DT; if (g.idle > 30) { games.delete(g.id); console.log('Closed rift game', g.id); } } else g.idle = 0;
+    }
   }
-}, 50);
+}, 25);
 server.listen(process.env.PORT || 3100, () => console.log('Rift Arena server on port', process.env.PORT || 3100));
                                                                                                                                                                                 
