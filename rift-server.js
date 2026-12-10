@@ -130,8 +130,8 @@ const CAMP_FIRST = { blue: 20, red: 20, gromp: 20, wolves: 20, raptors: 20, krug
 //   flap 3 (+60s) : enemies lose 30% of CURRENT hp, anyone at/below 30% of MAX hp is executed; allies caught by the wave gain +60 damage for buffDur seconds
 const DV = { t: [10, 30, 60], windup: .8, speed: 62, reach: 430, buffDur: 60, buffDmg: 60, stay: 6 };
 // Units standing inside a tree/stone grove can only be seen by the enemy for a few seconds after a hero spell/attack connects (either way).
-// Set true to let enemies that stand inside the SAME grove see each other (classic bush rule).
-const GROVE_SHARED_SIGHT = false, REVEAL_SECS = 3;
+// true = enemies that stand inside the SAME bush / tree / grove see each other (you are revealed if an enemy is in your cover).
+const GROVE_SHARED_SIGHT = true, REVEAL_SECS = 3;
 const BUSH_HALF = [[-55, -30, 5], [-92, 45, 6], [-30, 10, 4.5], [-14, -14, 4]];
 
 // ---- static map build (shared by every room) ----
@@ -221,6 +221,25 @@ function stepMove(u, dx, dz, d) {
 
 // ============================================================ game
 const need = l => 200 + 90 * l;
+// ---- single hiding trees (type 3): leafy trees on the green half, bare trees on the dark half (client decides by side). Standing inside one hides you. ----
+(function buildTreeCover() {
+  let a = 777001; const rn = () => (a = (a * 16807) % 2147483647) / 2147483647, mk = [p => p, neg, ref2, p => neg(ref2(p))];
+  for (let tries = 0, n = 0; tries < 30000 && n < 14; tries++) {
+    const x = (rn() * 2 - 1) * 138, z = (rn() * 2 - 1) * 138, r = 3.2;
+    if (Math.abs(x - z) < 24 || Math.abs(x + z) < 14 || blockedAt(x, z)) continue;
+    const imgs = mk.map(f => f([x, z])); let bad = false;
+    for (let i = 0; i < 4 && !bad; i++) {
+      const [px, pz] = imgs[i];
+      if (hyp(px - NEX[0][0], pz - NEX[0][1]) < 48 || hyp(px - NEX[1][0], pz - NEX[1][1]) < 48 || blockedAt(px, pz)) bad = true;
+      for (const poly of Object.values(LANES)) if (distPoly(px, pz, poly) < LANE_W / 2 + r + 3.5) bad = true;
+      for (const c of CAMPS) if (hyp(px - c[1], pz - c[2]) < r + 9) bad = true;
+      for (const b of BUSHES) if (hyp(px - b[0], pz - b[1]) < b[2] + r + (b[3] === 3 ? 9 : 3.5)) bad = true;
+      for (let j = i + 1; j < 4; j++) if (hyp(px - imgs[j][0], pz - imgs[j][1]) < 14) bad = true;
+    }
+    if (bad) continue; n++;
+    for (const [px, pz] of imgs) BUSHES.push([Math.round(px), Math.round(pz), r, 3]);
+  }
+})();
 const MAP_MSG = (() => ({ lanes: LANES, nex: NEX, fount: FOUNT, fr: FR, rocks: ROCKS, bushes: BUSHES, camps: CAMPS, lw: LANE_W }))();
 const DEFS_MSG = JSON.stringify({ ch: CH.map(c => ({ n: c.n, role: c.role, col: c.col, rng: c.rng, ms: c.ms, hp: c.hp[0], ad: c.ad[0] })), sp: SPELLS.map(x => ({ n: x.n, ic: x.ic, k: x.k, cd: x.cd, mp: x.mp, rng: x.rng || 0, r: x.r || 0, w: x.w || 0, dist: x.dist || 0, col: x.col, d: x.d, lv: x.lv || 1, core: x.core || 0, torn: x.torn ? 1 : 0, n3: x.cnt || 1, spread: x.spread || 0 })), items: ITEMS });
 
@@ -297,16 +316,17 @@ class Game {
     // 1) line of sight: cliff walls block it completely, so a unit standing behind a wall is hidden (only touching distance is exempt)
     let ok = false; for (const s of this.vs[team]) { const d2 = (s[0] - x) ** 2 + (s[1] - z) ** 2; if (d2 < s[2] * s[2] && (!e || d2 < 2.25 || lineClear(s[0], s[1], x, z))) { ok = true; break; } }
     if (!ok) return false;
-    // 2) cover: units inside a tree / stone grove are invisible to the enemy until a hit reveals them
+    // 2) cover: anyone standing inside a bush / tree / grove is invisible to the enemy until a hit reveals them,
+    //    unless an enemy unit stands in the very same cover (then both sides see each other)
     if (e) for (const b of BUSHES) if (this.inCover(b, x, z)) {
-      if (b[3]) { if (!GROVE_SHARED_SIGHT) return false; for (const s of this.vs[team]) if (this.inCover(b, s[0], s[1])) return true; return false; }
-      let any = false; for (const s of this.vs[team]) { if (s[2] > 20) { if ((s[0] - b[0]) ** 2 + (s[1] - b[1]) ** 2 < (b[2] + 1) ** 2 || (s[0] - x) ** 2 + (s[1] - z) ** 2 < 36) any = true; } else if ((s[0] - x) ** 2 + (s[1] - z) ** 2 < 25 || (s[0] - b[0]) ** 2 + (s[1] - b[1]) ** 2 < b[2] * b[2]) any = true; }
-      return any;
+      if (!GROVE_SHARED_SIGHT) return false;
+      for (const s of this.vs[team]) if (this.inCover(b, s[0], s[1])) return true;
+      return false;
     }
     return true;
   }
   // 0 = in the open, 1 = hidden in cover, 2 = in cover but currently revealed to the enemy (for the HUD)
-  hideState(h) { for (const b of BUSHES) if (b[3] && this.inCover(b, h.x, h.z)) return h.rev && h.rev[1 - h.team] > this.t ? 2 : 1; return 0; }
+  hideState(h) { for (const b of BUSHES) if (this.inCover(b, h.x, h.z)) { if (h.rev && h.rev[1 - h.team] > this.t) return 2; for (const v of this.vs[1 - h.team]) if (GROVE_SHARED_SIGHT && this.inCover(b, v[0], v[1])) return 2; return 1; } return 0; }
   // ---------- events ----------
   emit(ev, x, z, team) { for (const t of [0, 1]) if (ev.all || team === t || x == null || this.seen(t, x, z)) this.msg[t].push(ev); }
   ann(k, a = {}) { this.emit(Object.assign({ k: 'an', a: k, all: 1 }, a)); }
