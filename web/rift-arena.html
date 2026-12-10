@@ -212,7 +212,15 @@ input{background:#0a1626;border:1px solid #8a6d2f;color:#f0e6c0;padding:10px;bor
 .mob #menu .cc,.mob #menu .card{padding:5px;font-size:11px}
 .mob #shop .box{padding:6px}.mob .it{min-height:64px;font-size:11px;padding:5px}.mob .it .ic{font-size:20px}
 .mob #ann .a{font-size:clamp(12px,2.2vw,22px)!important}.mob #ann .a.big{font-size:clamp(14px,3vw,28px)!important}
-</style></head><body>
+</style><style>
+#mmw{position:relative;width:fit-content}
+#mm{transform-origin:0 0;transition:transform .18s ease}
+#mmw.zoom{z-index:40}#mmw.zoom #mm{transform:scale(1.55);box-shadow:0 0 0 1px #07111c,0 10px 30px #000c}
+#mmz{position:absolute;left:calc(100% + 5px);top:2px;width:28px;height:28px;border-radius:50%;border:1.5px solid #80cde0;background:rgba(8,16,26,.85);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;pointer-events:auto;z-index:41;box-shadow:0 2px 8px #0008}
+#mmz:hover{background:rgba(30,60,80,.92)}#mmw.zoom #mmz{left:calc(100% * 1.55 + 5px)}
+.mob #mmz{width:24px;height:24px}
+</style>
+</head><body>
 <canvas id="gl"></canvas>
 <div id="err"></div><div id="rot"><div class="ph">📱</div><b>Rotate your phone</b><span>Rift Arena plays in landscape</span></div>
 <div id="menu"><div class="box">
@@ -226,7 +234,7 @@ input{background:#0a1626;border:1px solid #8a6d2f;color:#f0e6c0;padding:10px;bor
   <div style="text-align:center;font-size:12px;opacity:.65;margin-top:6px">Desktop: right-click / WASD move · Q W E R spells (hold to aim, release to cast) · D F summoner · B recall · P shop · Tab scoreboard<br>Mobile: joystick left · fan buttons right · drag spell to aim · ⇄ switches spell set</div>
 </div></div>
 <div id="hud">
-  <div id="tl"><div id="port"></div><div id="mm"><canvas id="mmc" width="260" height="260"></canvas></div>
+  <div id="tl"><div id="port"></div><div id="mmw"><div id="mm"><canvas id="mmc" width="520" height="520"></canvas></div><button id="mmz" type="button" title="Zoom minimap" aria-label="Zoom minimap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#bfe9f5" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/><path d="M10 7.2v5.6M7.2 10h5.6"/></svg></button></div>
     <div id="gbox"><span class="coin">🪙</span><span id="gd">0</span><button id="bshop" class="tbtn">🛒</button></div></div>
   <div id="tc"><div id="hc"><div id="pic"><span id="pch"></span><b id="plv">1</b></div>
     <div id="hv"><div id="hnm"></div><div class="bar" id="hpb"><i></i><span></span></div><div class="bar thin" id="mpb"><i></i><span></span></div><div id="stt"></div></div></div><div id="buffs"></div></div>
@@ -373,7 +381,7 @@ function buildTrees(items,K=3.1){
   const out=[];
   buckets.forEach((b,mi)=>{if(!b.length)return;const M=model(TREE_KEYS[mi]);
     const place=(t,i,d)=>{const size=t.s*K,hh=hsh(i*5.3+t.x);d.position.set(t.x,-size*.03,t.z);d.rotation.set(0,hh*6.283,0);d.scale.set(size,size*1.5,size)};
-    out.push(addInst(M.geos.wood,MD_MAT,b,([t,i],d,c)=>{place(t,i,d);const q=.88+hsh(i+7)*.18;c.setRGB(q,q,q)}));
+    out.push(addInst(M.geos.wood,MD_MAT,b,([t,i],d,c)=>{place(t,i,d);const q=.88+hsh(i+7)*.18;if(mi===4)c.setHex(DIRE_WOOD[(hsh(i*2.1+t.x)*DIRE_WOOD.length)|0]);else c.setRGB(q,q,q)}));
     if(M.geos.leaf)out.push(addInst(M.geos.leaf,MD_MAT,b,([t,i],d,c)=>{place(t,i,d);c.setHex(t.c==null?palFor(t.x,t.z,i):t.c);c.offsetHSL((hsh(i+3)-.5)*.03,0,(hsh(i+9)-.5)*.1)}))});
   return out}
 // ---------- three.js ----------
@@ -431,7 +439,11 @@ function polyStrip(pts,w,mat,y,rep){
     const j=mesh(G.disc,m3,w/2,w/2,1);j.rotation.x=-Math.PI/2;j.position.set(bx,y+.02,bz);g.add(j)}
   const j0=mesh(G.disc,mat,w/2,w/2,1);j0.rotation.x=-Math.PI/2;j0.position.set(pts[0][0],y+.02,pts[0][1]);g.add(j0);
   return g}
-const PAL_B=[0x2f9a52,0x3fb36a,0x2a8a5a,0x55c06a,0x1f7a58,0x6ad07a],PAL_R=[0xd8742a,0xc8502a,0xb23a5a,0xe0a030,0x8a3a8a,0xd05a2a],PAL_M=[0x4fae4a,0x7fb23e,0x3a9a6a,0xe0b0d0,0xf0a040,0x66c0b0];
+// Dota 2 inspired foliage: Radiant = lush yellow-greens / emeralds with the odd golden or orange autumn tree, Dire = dark plum, rust, murky teal
+const DOTA_RAD=[0x5c9e31,0x6fb23a,0x4a8f2e,0x86c340,0x3d8a3c,0x2e7d46,0x9ccb3f,0x55a04a,0x6fb23a,0x4a8f2e,0x3a9a6a,0xc9a53a,0xd9772e,0x7ab83a],
+  DOTA_DIRE=[0x6b2f3f,0x4f2f55,0x2f4a46,0x7a4a2a,0x3a3550,0x5a3a2a,0x8a3a2a,0x2d3b3f,0x5a2f4a],DIRE_WOOD=[0x7a6a74,0x5e5260,0x8a7a68,0x4a4452,0x6a5a4a];
+const PAL_B=DOTA_RAD,PAL_R=DOTA_DIRE,PAL_M=DOTA_RAD.concat(DOTA_DIRE.slice(0,4));
+function dotaCol(x,z,i){const s=(x-z)/300,h=hsh(i*3.7+x*.31+z*.17),p=s<-.12?DOTA_RAD:s>.12?DOTA_DIRE:(h>.5?DOTA_RAD:DOTA_DIRE);return p[(hsh(i*1.9+x*.07+z*.13+h)*p.length)|0]}
 let bldObjs={},bldInfo=[];
 function inst(geo,mat,list,fn){const m=new THREE.InstancedMesh(geo,mat,list.length),d=new THREE.Object3D(),c=new THREE.Color();list.forEach((it,i)=>{const r=fn(it,d,c);d.updateMatrix();m.setMatrixAt(i,d.matrix);if(r!==undefined){c.setHex(r);m.setColorAt(i,c)}});if(m.instanceColor)m.instanceColor.needsUpdate=true;return m}
 function buildWorld(blds){
@@ -852,17 +864,17 @@ function drawFogAndMap(){
   for(const s of srcs){const x=(s[0]+150)*S,y=(s[1]+150)*S,r=s[2]*S;c.drawImage(fogSpr(),x-r,y-r,r*2,r*2)}
   fogTex.needsUpdate=true;
   // minimap
-  const W=260,k=W/300,X=x=>(x+150)*k;mmx.clearRect(0,0,W,W);if(window.T2MM){mmx.drawImage(T2MM,0,0,W,W)}else{mmx.fillStyle='#17361f';mmx.fillRect(0,0,W,W);mmx.strokeStyle='#2a78b8';mmx.lineWidth=14*k;mmx.beginPath();mmx.moveTo(X(-150),X(-150));mmx.lineTo(X(150),X(150));mmx.stroke()}
-  mmx.strokeStyle='#a38d5c';mmx.lineWidth=7*k;mmx.lineJoin='round';for(const n in MAP.lanes){mmx.beginPath();MAP.lanes[n].forEach((p,i)=>i?mmx.lineTo(X(p[0]),X(p[1])):mmx.moveTo(X(p[0]),X(p[1])));mmx.stroke()}
-  mmx.fillStyle='#2f8a3a';for(const b of MAP.bushes){mmx.beginPath();mmx.arc(X(b[0]),X(b[1]),b[2]*k*.8,0,6.3);mmx.fill()}
-  mmx.fillStyle='#555a60';for(const r of MAP.rocks){mmx.fillRect(X(r[0])-1,X(r[1])-1,2,2)}
+  const W=260,k=W/300,X=x=>(x+150)*k;mmx.setTransform(2,0,0,2,0,0);mmx.clearRect(0,0,W,W);if(window.T2MM2){mmx.drawImage(T2MM2,0,0,W,W)}else if(window.T2MM){mmx.drawImage(T2MM,0,0,W,W)}else{mmx.fillStyle='#17361f';mmx.fillRect(0,0,W,W);mmx.strokeStyle='#2a78b8';mmx.lineWidth=14*k;mmx.beginPath();mmx.moveTo(X(-150),X(-150));mmx.lineTo(X(150),X(150));mmx.stroke()}
+  mmx.strokeStyle='#a38d5c';mmx.lineWidth=7*k;mmx.lineJoin='round';for(const n in (window.T2MM2?{}:MAP.lanes)){mmx.beginPath();MAP.lanes[n].forEach((p,i)=>i?mmx.lineTo(X(p[0]),X(p[1])):mmx.moveTo(X(p[0]),X(p[1])));mmx.stroke()}
+  mmx.fillStyle='#2f8a3a';for(const b of (window.T2MM2?[]:MAP.bushes)){mmx.beginPath();mmx.arc(X(b[0]),X(b[1]),b[2]*k*.8,0,6.3);mmx.fill()}
+  mmx.fillStyle='#555a60';for(const r of (window.T2MM2?[]:MAP.rocks)){mmx.fillRect(X(r[0])-1,X(r[1])-1,2,2)}
   for(const cp of MAP.camps){mmx.fillStyle=cp[0]==='drovalt'?'#b060ff':cp[0]==='dragon'?'#ff9a3a':'#d0c070';mmx.beginPath();mmx.arc(X(cp[1]),X(cp[2]),cp[0]==='drovalt'||cp[0]==='dragon'?4:2.5,0,6.3);mmx.fill()}
   for(const id in bldObjs){const b=bldObjs[id];if(!b.alive)continue;mmx.fillStyle=b.team?'#ff5a4a':'#4a9cff';const s=b.kind==='n'?9:b.kind==='i'?6:5;mmx.fillRect(X(b.x)-s/2,X(b.z)-s/2,s,s)}
   for(const id in ent.m){const e=ent.m[id];mmx.fillStyle=e.team?'#ff7a6a':'#7ab4ff';mmx.fillRect(X(e.x)-1.5,X(e.z)-1.5,3,3)}
   for(const id in ent.j){const e=ent.j[id];mmx.fillStyle='#e0c060';mmx.fillRect(X(e.x)-1.5,X(e.z)-1.5,3,3)}
-  for(const id in ent.h){const e=ent.h[id];if(e.hidden||e.dead||e.x===null)continue;mmx.fillStyle=e.team?'#ff4a3a':'#3a8cff';mmx.beginPath();mmx.arc(X(e.x),X(e.z),+id===myId?5:4,0,6.3);mmx.fill();mmx.strokeStyle=+id===myId?'#fff':'#000';mmx.lineWidth=1.5;mmx.stroke()}
+  for(const id in ent.h){const e=ent.h[id];if(e.hidden||e.dead||e.x===null)continue;mmx.fillStyle=e.team?'#ff4a3a':'#3a8cff';mmx.beginPath();mmx.arc(X(e.x),X(e.z),(+id===myId?5:4)*(window.MMZ?1.4:1),0,6.3);mmx.fill();mmx.strokeStyle=+id===myId?'#fff':'#000';mmx.lineWidth=window.MMZ?1.8:1.5;mmx.stroke()}
   // fog on minimap
-  mmx.globalAlpha=1;mmx.drawImage(fogCv,0,0,W,W);
+  mmx.globalAlpha=.62;mmx.drawImage(fogCv,0,0,W,W);mmx.globalAlpha=1;
   const ce=ent.h[myId];if(ce){mmx.strokeStyle='#fff';mmx.lineWidth=1;const w=60*k,h=44*k;mmx.strokeRect(X(camX)-w/2,X(camZ)-h/2+4*k,w,h)}
 }
 // ---------- main loop ----------
@@ -1793,7 +1805,7 @@ function terrain2(){const _t0=performance.now();
   // --- forests (biome aware), trails kept clear ---
   treeTypeFor=function(x,z,i){const b=biomeAt(x,z),h=hsh(i*1.37+x*.13+z*.29);if(b<-.4)return[1,2,3,1,2,0][(h*6)|0];if(b>.4)return[4,4,4,0,4,3][(h*6)|0];return[1,2,3,0,4][(h*5)|0]};
   const PINK=[0xe48cb4,0xee9cc0,0xd884ac],WHT=[0xcfd4e0,0xc4cad9],ORG=[0xb85a1c,0xa94e16,0xc07226],GRN=[0x3a8444,0x2c7038,0x4a9646,0x58a24c],DRD=[0xd8342a,0xc02a24,0xe0452a],DRK=[0x6a3a2a,0x4a2a22];
-  const tcol=(x,z,b,i)=>{const cl=fbm(x*.02,z*.02,31);if(b<-.3){if(x<-88&&z>-30&&z<110&&cl>.5)return PINK[i%3];if(cl>.78)return WHT[i&1];if(cl<.2)return ORG[i%3];return GRN[i%4]}if(b>.3){const rc=fbm(x*.025,z*.025,17);if(rc>.52&&x>10&&z<30)return DRD[i%3];return DRK[i&1]}return GRN[i%4]};
+  const tcol=(x,z,b,i)=>dotaCol(x,z,i);
   const items=[],cellG=new Map(),minD=MOBL?9:7.6;let tries=MOBL?9000:15000;
   const fits=(x,z)=>{const k=Math.floor(x/minD)+','+Math.floor(z/minD);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=cellG.get((Math.floor(x/minD)+a)+','+(Math.floor(z/minD)+b));if(L)for(const q of L)if(Math.hypot(q[0]-x,q[1]-z)<minD)return false}return true};
   const cellAdd=(x,z)=>{const k=Math.floor(x/minD)+','+Math.floor(z/minD);(cellG.get(k)||cellG.set(k,[]).get(k)).push([x,z])};
@@ -2124,7 +2136,7 @@ function groveDress(){
   const B=(MAP.bushes||[]).filter(b=>b[3]);if(!B.length)return;
   let rs=31337;const q=()=>(rs=(rs*16807)%2147483647)/2147483647;const T=[],Rk=[];
   // green half: leafy trees (treeA-D, green leaves). dark half: bare trees without leaves (treeDead). Both are real hiding spots.
-  const tree=(x,z,s)=>{const lf=x-z<0;T.push({x,z,s,k:lf?(q()*4|0):4,c:lf?PAL_B[(q()*PAL_B.length)|0]:0x3a2a2a})};
+  let ti=0;const tree=(x,z,s)=>{const lf=x-z<0;ti++;T.push({x,z,s,k:lf?(q()*4|0):4,c:lf?dotaCol(x,z,ti):0x3a2a2a})};
   for(const[bx,bz,r,ty]of B){
     if(ty===3)tree(bx,bz,2.3+q()*.4);
     else if(ty===1){const n=Math.max(4,Math.round(r*r*.085));for(let i=0;i<n;i++){const a=q()*6.283,rr=Math.sqrt(q())*(r-1.6);tree(bx+Math.cos(a)*rr,bz+Math.sin(a)*rr,1.9+q()*.8)}}
@@ -2199,5 +2211,60 @@ const __dfmV9=drawFogAndMap;drawFogAndMap=function(){__dfmV9();try{drawDvMM()}ca
 (function(){const c=document.createElement('div');c.id='hidchip';c.style.cssText='position:fixed;left:50%;top:90px;transform:translateX(-50%);padding:5px 14px;border-radius:14px;font:700 13px system-ui,sans-serif;letter-spacing:.04em;color:#fff;background:rgba(10,40,20,.8);border:1px solid #5aff9a;display:none;z-index:6;pointer-events:none';document.body.appendChild(c);
   const uh=updateHUD;updateHUD=function(){uh();try{const h=me&&me.hd;if(h===1){c.textContent='🌿 HIDDEN - nobody can see you unless a spell hits or an enemy enters your cover';c.style.borderColor='#5aff9a';c.style.display='block'}else if(h===2){c.textContent='👁 REVEALED - a spell hit or an enemy in your cover exposed you';c.style.borderColor='#ff6a5a';c.style.display='block'}else c.style.display='none'}catch(e){}}})();
 const __bwV9=buildWorld;buildWorld=function(b){try{dvReset()}catch(e){}__bwV9(b);ANIM.push(dvTick);try{groveDress()}catch(e){console.error('groveDress',e)}};
+
+// ===================== v11: detailed hi-res minimap (hill-shaded terrain, river, lanes, jungle trails, trees, groves, bases) + zoom button =====================
+function buildMM(){
+  const Z=MOB?420:560,k=Z/300,cv=document.createElement('canvas');cv.width=cv.height=Z;const c=cv.getContext('2d'),im=c.createImageData(Z,Z),d=im.data;
+  const ss=(a,b,v)=>{v=Math.min(1,Math.max(0,(v-a)/(b-a)));return v*v*(3-2*v)},SQ=Math.SQRT2,N=T2.N,x0=T2.x0,S=T2.S,RDN=T2.RDN,PM=T2.PM;
+  const nz=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;return s-Math.floor(s)};
+  for(let py=0;py<Z;py++)for(let px=0;px<Z;px++){
+    const x=-150+(px+.5)/Z*300,z=-150+(py+.5)/Z*300,h=HF(x,z);
+    const hx=HF(x+1.4,z)-HF(x-1.4,z),hz=HF(x,z+1.4)-HF(x,z-1.4),sh=Math.min(1.35,Math.max(.55,1-(hx*.55+hz*.55)*.9+(h-2)*.025));
+    const dire=ss(-3,3,(x-z)/SQ-dRiv((x+z)/SQ));
+    let r=66+(1-dire)*10-dire*18,g=118-dire*46,b=52+dire*38;               // radiant grass -> dire dusk
+    const n=(nz(px*.7,py*.7)-.5)*10;r+=n;g+=n*1.2;b+=n;
+    const fi=Math.min(N-1,Math.max(0,Math.round((x-x0)/S*(N-1)))),fj=Math.min(N-1,Math.max(0,Math.round((z-x0)/S*(N-1)))),kk=fj*N+fi,rd=RDN[kk],pm=PM[kk];
+    if(h>3.6){const t=ss(3.6,9.5,h)*.55;r=r*(1-t)+(150-dire*40)*t;g=g*(1-t)+(142-dire*40)*t;b=b*(1-t)+(120-dire*20)*t}   // plateaus / respawn platforms brighter
+    if(pm>.3){const t=Math.min(1,pm)*.8;r=r*(1-t)+196*t;g=g*(1-t)+168*t;b=b*(1-t)+112*t}                           // lanes + trails
+    if(rd<1.55){const bank=1-ss(1,1.55,rd);r=r*(1-.7*bank)+176*.7*bank;g=g*(1-.7*bank)+160*.7*bank;b=b*(1-.7*bank)+108*.7*bank}
+    if(rd<1.05){const t=1-ss(.5,1.05,rd);r=r*(1-t)+30*t;g=g*(1-t)+110*t;b=b*(1-t)+170*t}                              // river
+    r*=sh;g*=sh;b*=sh;const q=(py*Z+px)*4;d[q]=Math.max(0,Math.min(255,r));d[q+1]=Math.max(0,Math.min(255,g));d[q+2]=Math.max(0,Math.min(255,b));d[q+3]=255}
+  c.putImageData(im,0,0);const X=v=>(v+150)*k;
+  // lane edges + centre line
+  c.lineJoin='round';c.lineCap='round';
+  for(const n in MAP.lanes){const P=MAP.lanes[n];c.beginPath();P.forEach((p,i)=>i?c.lineTo(X(p[0]),X(p[1])):c.moveTo(X(p[0]),X(p[1])));c.strokeStyle='rgba(60,44,18,.55)';c.lineWidth=(MAP.lw+1.6)*k;c.stroke();c.strokeStyle='rgba(214,186,124,.55)';c.lineWidth=(MAP.lw-1)*k;c.stroke();c.strokeStyle='rgba(255,240,200,.22)';c.lineWidth=1.1;c.setLineDash([4,5]);c.stroke();c.setLineDash([])}
+  // jungle trails
+  if(T2.trails)for(const t of T2.trails){c.beginPath();t.forEach((p,i)=>i?c.lineTo(X(p[0]),X(p[1])):c.moveTo(X(p[0]),X(p[1])));c.strokeStyle='rgba(60,44,18,.5)';c.lineWidth=3.4*k;c.stroke();c.strokeStyle='rgba(204,178,120,.8)';c.lineWidth=2.1*k;c.stroke()}
+  // lane-side cliff walls
+  c.fillStyle='rgba(40,42,48,.9)';for(const r of MAP.rocks){c.beginPath();c.arc(X(r[0]),X(r[1]),Math.max(1.3,r[2]*.55*k),0,6.3);c.fill()}c.fillStyle='rgba(150,155,165,.55)';for(const r of MAP.rocks){c.beginPath();c.arc(X(r[0])-.6,X(r[1])-.6,Math.max(.7,r[2]*.28*k),0,6.3);c.fill()}
+  // camps / pits
+  for(const cp of MAP.camps){const big=cp[0]==='dragon'||cp[0]==='drovalt',col=cp[0]==='drovalt'?'176,96,255':cp[0]==='dragon'?'255,154,58':'224,200,110';c.beginPath();c.arc(X(cp[1]),X(cp[2]),(big?9:5.2)*k,0,6.3);c.fillStyle='rgba('+(big?'20,14,28':col)+','+(big?.7:.22)+')';c.fill();c.strokeStyle='rgba('+col+',.9)';c.lineWidth=big?2.4:1.3;c.stroke()}
+  // groves (dense trees / boulders) + plain bushes
+  for(const b of MAP.bushes){if(b[3]===3)continue;const lf=b[0]-b[1]<0;c.beginPath();c.arc(X(b[0]),X(b[1]),b[2]*k*(b[3]?1:.9),0,6.3);
+    if(b[3]===2){c.fillStyle='rgba(120,118,126,.8)';c.fill();c.strokeStyle='rgba(30,30,36,.8)'}else if(!b[3]){c.fillStyle='rgba(120,220,90,.85)';c.fill();c.strokeStyle='rgba(20,70,20,.8)'}else{c.fillStyle=lf?'rgba(36,104,44,.55)':'rgba(62,36,66,.55)';c.fill();c.strokeStyle=lf?'rgba(150,230,120,.9)':'rgba(190,120,200,.9)'}c.lineWidth=1.3;c.stroke()}
+  // every tree instance (leaf colours as in the world), bare trees drawn as dark forked marks
+  const wood=new Set(),leaf=new Map();TREE_KEYS.forEach((kk,i)=>{try{const m=model(kk);wood.add(m.geos.wood);if(m.geos.leaf)leaf.set(m.geos.leaf,1)}catch(e){}});
+  const m4=new THREE.Matrix4(),col=new THREE.Color(),dots=[];
+  for(const o of world.children){if(!o.isInstancedMesh)continue;const isL=leaf.has(o.geometry),isW=wood.has(o.geometry);if(!isL&&!isW)continue;
+    for(let i=0;i<o.count;i++){o.getMatrixAt(i,m4);const e=m4.elements,x=e[12],z=e[14],r=Math.hypot(e[0],e[2])*.4;if(isL){if(o.instanceColor)col.fromArray(o.instanceColor.array,i*3);else col.set(0x4a8f2e);dots.push([x,z,r,col.getStyle(),1])}else if(x-z>0&&o.geometry===model('treeDead').geos.wood)dots.push([x,z,r,'#2a2030',0])}}
+  dots.sort((a,b)=>a[1]-b[1]);
+  for(const[x,z,r,st,isL]of dots){if(isL){c.beginPath();c.arc(X(x),X(z),Math.max(1.6,r*k),0,6.3);c.fillStyle=st;c.fill();c.strokeStyle='rgba(8,24,8,.55)';c.lineWidth=.8;c.stroke()}
+    else{const px=X(x),py=X(z),L=Math.max(2.6,r*k*.9);c.strokeStyle='rgba(200,170,210,.9)';c.lineWidth=2.2;c.beginPath();c.moveTo(px-L,py+L*.6);c.lineTo(px,py);c.lineTo(px+L,py+L*.7);c.moveTo(px,py);c.lineTo(px-L*.2,py-L);c.moveTo(px,py);c.lineTo(px+L*.7,py-L*.7);c.stroke();c.strokeStyle='#241a2a';c.lineWidth=1.2;c.stroke()}}
+  // hiding trees get a soft ring so you can find cover quickly
+  for(const b of MAP.bushes){if(b[3]!==3)continue;c.beginPath();c.arc(X(b[0]),X(b[1]),4.2*k,0,6.3);c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1;c.setLineDash([3,3]);c.stroke();c.setLineDash([])}
+  // bases: respawn platforms (raised) with ramps, nexus pads
+  for(const t of[0,1]){const bp=basePlat(t),tc=t?'255,90,70':'74,156,255';c.beginPath();c.arc(X(bp.x),X(bp.z),PLAT_R*k,0,6.3);c.fillStyle='rgba(206,210,220,.55)';c.fill();c.strokeStyle='rgba('+tc+',.95)';c.lineWidth=2.4;c.stroke();
+    c.beginPath();c.arc(X(bp.x),X(bp.z),9*k,0,6.3);c.strokeStyle='rgba('+tc+',.7)';c.lineWidth=1.2;c.stroke();
+    for(const a of bp.ramps){c.beginPath();c.moveTo(X(bp.x+Math.cos(a)*PLAT_R*.8),X(bp.z+Math.sin(a)*PLAT_R*.8));c.lineTo(X(bp.x+Math.cos(a)*(PLAT_R+17)),X(bp.z+Math.sin(a)*(PLAT_R+17)));c.strokeStyle='rgba(230,220,190,.9)';c.lineWidth=5.5*k/2;c.stroke()}}
+  // vignette
+  const gr=c.createRadialGradient(Z/2,Z/2,Z*.45,Z/2,Z/2,Z*.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.35)');c.fillStyle=gr;c.fillRect(0,0,Z,Z);
+  window.T2MM2=cv}
+const __bwV11=buildWorld;buildWorld=function(b){__bwV11(b);try{buildMM()}catch(e){console.error('buildMM',e)}};
+// zoom button: clicking the magnifier enlarges the minimap in place (top-left anchored); clicking anywhere else shrinks it back
+(function(){const w=$('mmw'),btn=$('mmz');if(!w||!btn)return;
+  const set=on=>{w.classList.toggle('zoom',on);window.MMZ=on};
+  btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();set(!w.classList.contains('zoom'))});
+  btn.addEventListener('pointerdown',e=>e.stopPropagation());
+  document.addEventListener('pointerdown',e=>{if(w.classList.contains('zoom')&&!(e.target.closest&&e.target.closest('#mmz')))set(false)},true)})();
 
 </script></body></html>
