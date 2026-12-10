@@ -216,7 +216,7 @@ input{background:#0a1626;border:1px solid #8a6d2f;color:#f0e6c0;padding:10px;bor
 <canvas id="gl"></canvas>
 <div id="err"></div><div id="rot"><div class="ph">📱</div><b>Rotate your phone</b><span>Rift Arena plays in landscape</span></div>
 <div id="menu"><div class="box">
-  <h1>RIFT ARENA</h1><div class="sub">5v5 · Fog of war · Turrets · Minions · Jungle · Baron &amp; Dragon</div>
+  <h1>RIFT ARENA</h1><div class="sub">5v5 · Fog of war · Turrets · Minions · Jungle · Drovalt Dragon &amp; Dragon</div>
   <div class="row"><input id="nm" maxlength="14" placeholder="Summoner name"></div>
   <div class="row" id="champs"></div>
   <div id="cdesc"></div>
@@ -352,6 +352,17 @@ const TREE_KEYS=['treeA','treeB','treeC','treeD','treeDead'];
 function treeTypeFor(x,z,i){const s=(x-z)/300,h=hsh(i*1.37+x*.13+z*.29);
   if(s<-.18)return[1,2,3,1,2,0][(h*6)|0];if(s>.18)return[0,0,4,3,4,0,2][(h*7)|0];return[1,2,3,0,0][(h*5)|0]}
 function palFor(x,z,i){const s=(x-z)/300,p=s<-.18?PAL_B:s>.18?PAL_R:PAL_M;return p[(hsh(i*3.1+x)*p.length)|0]}
+// ---- v9: mirrored tree scatter. Every candidate is mirrored to all 4 map symmetries (same rule the server uses for groves), so both sides always get identical forests ----
+const SYM4=(x,z)=>[[x,z],[-x,-z],[-z,-x],[z,x]];
+function symScatter(o){
+  let rs=o.seed||1234567;const q=()=>(rs=(rs*16807)%2147483647)/2147483647,out=[],minD=o.minD,lim=o.lim||145,gen=o.gen||(()=>[(q()*2-1)*lim,(q()*2-1)*lim]);
+  for(let t=0;t<(o.tries||9000)&&out.length<o.n;t++){
+    const g=gen(q),im=SYM4(g[0],g[1]);let good=true;
+    for(let a=0;a<4&&good;a++){if(!o.ok(im[a][0],im[a][1])){good=false;break}for(let b=a+1;b<4;b++)if(Math.hypot(im[a][0]-im[b][0],im[a][1]-im[b][1])<minD){good=false;break}}
+    if(!good)continue;
+    for(const p of out){for(const c of im)if(Math.hypot(p[0]-c[0],p[1]-c[1])<minD){good=false;break}if(!good)break}
+    if(!good)continue;const sz=o.size?o.size(q):1.8;for(const c of im)out.push([c[0],c[1],sz])}
+  return out}
 function buildTrees(items,K=3.1){
   const buckets=TREE_KEYS.map(()=>[]);items.forEach((t,i)=>buckets[treeTypeFor(t.x,t.z,i)].push([t,i]));
   const out=[];
@@ -478,10 +489,10 @@ function buildWorld(blds){
   world.add(inst(G.cone,MB(0xffffff,{flatShading:true}),mts,(m,d)=>{d.position.set(m.x,m.s*.55,m.z);d.scale.set(m.s*.9,m.s*1.1,m.s*.9);d.rotation.set(0,m.x,0);return m.c}));
   world.add(inst(G.cone,MB(0xf4f8ff),mts,(m,d)=>{d.position.set(m.x,m.s*1.0,m.z);d.scale.set(m.s*.36,m.s*.42,m.s*.36);d.rotation.set(0,m.x,0)}));
   // bushes (stealth grass)
-  for(const b of MAP.bushes){const g=new THREE.Group();for(let i=0;i<11;i++){const a=i*2.4,rr2=b[2]*(.2+.7*((i*37%10)/10));g.add(mesh(G.sph,MB(i%2?0x2f9a3a:0x45b850,{transparent:true,opacity:.93}),b[2]*.42,b[2]*.34,b[2]*.42,Math.cos(a)*rr2,b[2]*.3,Math.sin(a)*rr2))}
+  for(const b of MAP.bushes){if(b[3])continue;const g=new THREE.Group();for(let i=0;i<11;i++){const a=i*2.4,rr2=b[2]*(.2+.7*((i*37%10)/10));g.add(mesh(G.sph,MB(i%2?0x2f9a3a:0x45b850,{transparent:true,opacity:.93}),b[2]*.42,b[2]*.34,b[2]*.42,Math.cos(a)*rr2,b[2]*.3,Math.sin(a)*rr2))}
     for(let i=0;i<5;i++){const a=i*1.3;g.add(mesh(G.sph,MBB([0xff8ac8,0xffe45a,0xffffff][i%3]),.18,.18,.18,Math.cos(a)*b[2]*.5,b[2]*.55,Math.sin(a)*b[2]*.5))}g.position.set(b[0],0,b[1]);world.add(g)}
   // jungle camps: ritual circles with standing stones
-  for(const c of MAP.camps){const big=c[0]==='baron'||c[0]==='dragon',col=c[0]==='baron'?0x9a4aff:c[0]==='dragon'?0xff7a2a:c[0]==='blue'?0x3a8cff:c[0]==='red'?0xff4a3a:0xd8c070,R0=big?10:5.5;
+  for(const c of MAP.camps){const big=c[0]==='drovalt'||c[0]==='dragon',col=c[0]==='drovalt'?0x9a4aff:c[0]==='dragon'?0xff7a2a:c[0]==='blue'?0x3a8cff:c[0]==='red'?0xff4a3a:0xd8c070,R0=big?10:5.5;
     const m=mesh(G.disc,MBB(col,{transparent:true,opacity:.26}),R0,R0,1);m.rotation.x=-Math.PI/2;m.position.set(c[1],.17,c[2]);world.add(m);
     const rr2=mesh(G.ring,MBB(col,{transparent:true,opacity:.65,side:THREE.DoubleSide}),R0,R0,1);rr2.rotation.x=-Math.PI/2;rr2.position.set(c[1],.19,c[2]);world.add(rr2);
     const n=big?12:6;for(let i=0;i<n;i++){const a=i/n*6.283,px=c[1]+Math.cos(a)*(R0+1.2),pz=c[2]+Math.sin(a)*(R0+1.2),h=big?3.2+rnd()*2:1.4+rnd()*.8;world.add(mesh(G.box,MB(0x7a7e86),big?1.1:.7,h,big?1.1:.7,px,h/2,pz),mesh(G.oct,MBB(col),.22,.3,.22,px,h+.4,pz))}
@@ -524,12 +535,12 @@ function mkMinion(kd,team){const g=new THREE.Group(),c=TEAMC[team];
   else if(kd===0)g.add(mesh(G.box,MB(0x888890),.08,.9*s,.08,.5*s,.9*s,0));
   else g.add(mesh(G.cone,MB(c),.55*s,.7*s,.55*s,0,1.8*s,0));
   g.add(shadow(.7*s));return g}
-const MCOL={sentinel:0x3a7aff,sentry:0x6aa0ff,bramble:0xd04a2a,cinder:0xff8a4a,gromp:0x4a9a3a,wolfB:0x808890,wolf:0xa0a8b0,raptorB:0xc0a040,raptor:0xe0c860,krugB:0x7a6a5a,krug:0x9a8a7a,dragon:0xff7a2a,baron:0x9a3aff};
-const MSZ={sentinel:1.5,sentry:.7,bramble:1.5,cinder:.7,gromp:1.5,wolfB:1.1,wolf:.7,raptorB:1,raptor:.65,krugB:1.5,krug:.9,dragon:3.2,baron:4.2};
+const MCOL={sentinel:0x3a7aff,sentry:0x6aa0ff,bramble:0xd04a2a,cinder:0xff8a4a,gromp:0x4a9a3a,wolfB:0x808890,wolf:0xa0a8b0,raptorB:0xc0a040,raptor:0xe0c860,krugB:0x7a6a5a,krug:0x9a8a7a,dragon:0xff7a2a,drovalt:0x9a3aff};
+const MSZ={sentinel:1.5,sentry:.7,bramble:1.5,cinder:.7,gromp:1.5,wolfB:1.1,wolf:.7,raptorB:1,raptor:.65,krugB:1.5,krug:.9,dragon:3.2,drovalt:4.2};
 function mkMon(t){const g=new THREE.Group(),s=MSZ[t]||1,c=MCOL[t]||0x888888;
   g.add(mesh(G.sph,MB(c),s,s*.9,s,0,s*.9,0));g.add(mesh(G.sph,MBB(0xffee66),s*.12,s*.12,s*.12,s*.35,s*1.2,s*.75),mesh(G.sph,MBB(0xffee66),s*.12,s*.12,s*.12,-s*.35,s*1.2,s*.75));
-  if(t==='dragon'||t==='baron'){for(const sd of[-1,1]){const w=mesh(G.cone,MB(c),s*.4,s*1.4,s*.15,sd*s*.9,s*1.6,-s*.3);w.rotation.z=sd*-.7;g.add(w)}g.add(mesh(G.cone,MB(c),s*.3,s*.8,s*.3,0,s*2.0,s*.5));g.add(mesh(G.cone,MB(c),s*.9,s*1.8,s*.9,0,s*.8,-s*1.0).rotateX(-1.2));
-    if(t==='baron'){for(let i=0;i<4;i++)g.add(mesh(G.cone,MB(0xd0a0ff),s*.18,s*.9,s*.18,Math.cos(i*1.57)*s*.8,s*1.3,Math.sin(i*1.57)*s*.8))}}
+  if(t==='dragon'||t==='drovalt'){for(const sd of[-1,1]){const w=mesh(G.cone,MB(c),s*.4,s*1.4,s*.15,sd*s*.9,s*1.6,-s*.3);w.rotation.z=sd*-.7;g.add(w)}g.add(mesh(G.cone,MB(c),s*.3,s*.8,s*.3,0,s*2.0,s*.5));g.add(mesh(G.cone,MB(c),s*.9,s*1.8,s*.9,0,s*.8,-s*1.0).rotateX(-1.2));
+    if(t==='drovalt'){for(let i=0;i<4;i++)g.add(mesh(G.cone,MB(0xd0a0ff),s*.18,s*.9,s*.18,Math.cos(i*1.57)*s*.8,s*1.3,Math.sin(i*1.57)*s*.8))}}
   g.add(shadow(s*1.1));return g}
 function getEnt(kind,id,mk){let e=ent[kind][id];if(!e){const g=mk();entG.add(g);e={g,x:null,z:null,tx:0,tz:0,f:0,tf:0,seen:0};ent[kind][id]=e}return e}
 // ---------- fx ----------
@@ -560,7 +571,7 @@ function onEv(e){
       else if(a==='start')announce('The battle begins','Minions spawn soon','blue','Let the battle begin');
       else if(a==='minions')announce('Minions have spawned','','','Minions have spawned');
       else if(a==='dragon'){const mine=e.w===myTeam;announce(mine?'Dragon slain':'Enemy slew the Dragon','Stack '+e.n,mine?'blue':'red',mine?'Your team has slain the dragon':'The enemy team has slain the dragon');burst3(45,45,0xff7a2a)}
-      else if(a==='baron'){const mine=e.w===myTeam;announce(mine?'Baron Nashor slain':'Enemy slew Baron','Power surge',mine?'blue':'red',mine?'Your team has slain Baron Nashor':'The enemy team has slain Baron Nashor',1);burst3(-45,-45,0xa040ff)}
+      else if(a==='drovalt'){const mine=e.w===myTeam;announce(mine?'Drovalt Dragon slain':'Enemy slew the Drovalt Dragon',mine?'It flies to your base and will flap its wings 3 times':'It flies to their base - 3 magic waves are coming',mine?'blue':'red',mine?'Your team has slain the Drovalt Dragon':'The enemy team has slain the Drovalt Dragon',1);burst3(-45,-45,0xa040ff)}
       else if(a==='ace'){const mine=e.w===myTeam;announce(mine?'ACE':'Your team was aced',mine?'Enemy team slain':'','red'.repeat(mine?0:1)||'blue',mine?'Ace':'Your team has been aced',1)}
       else if(a==='end'){const win=e.w===myTeam;announce(win?'VICTORY':'DEFEAT','',win?'blue':'red',win?'Victory':'Defeat',1)}
       break}
@@ -688,7 +699,7 @@ function updateHUD(){
   $('stt').innerHTML=`<span title="Ability power">🔮${me.ap}</span><span title="Armor">🛡${me.ar}</span><span title="Magic resist">🧿${me.mr}</span><span title="Move speed">👟${me.ms.toFixed(1)}</span>`+(me.cdr?`<span>⏱${me.cdr}%</span>`:'');
   $('kda').textContent=`${me.k} / ${me.d} / ${me.a}   ·   🌾 ${me.cs}`;$('gd').textContent=me.g;
   const it=$('items'),ik=me.it.join(',');if(it.__k!==ik){it.__k=ik;it.innerHTML='';for(let i=0;i<6;i++){const d=document.createElement('div');const x=me.it[i];d.textContent=x!=null?DEF.items[x][1]:'';if(x!=null)d.title=DEF.items[x][0];it.appendChild(d)}}
-  $('buffs').innerHTML=me.bf.map(b=>`<b style="color:${b[0]==='blue'?'#6ac8ff':b[0]==='red'?'#ff8a6a':'#d0a0ff'}">${b[0]==='baron'?'Baron':b[0]==='blue'?'Blue':'Red'} ${b[1]}s</b>`).join('')+(me.dr?`<b style="color:#ffb070">🐉 ×${me.dr}</b>`:'')+(me.pot?'<b style="color:#8f8">Potion</b>':'');
+  $('buffs').innerHTML=me.bf.map(b=>`<b style="color:${b[0]==='blue'?'#6ac8ff':b[0]==='red'?'#ff8a6a':'#d0a0ff'}">${b[0]==='dv'?'Drovalt +60 dmg':b[0]==='blue'?'Blue':'Red'} ${b[1]}s</b>`).join('')+(me.dr?`<b style="color:#ffb070">🐉 ×${me.dr}</b>`:'')+(me.pot?'<b style="color:#8f8">Potion</b>':'');
   for(let i=0;i<12;i++)updCd(skEls[i],i);fanEls.forEach(d=>updCd(d,+d.dataset.i));updPortraits();
   const dead=me.rt>0;$('dead').style.display=dead?'flex':'none';if(dead)$('dt').textContent='Respawn in '+Math.ceil(me.rt)+'s';
   $('rcb').style.display=me.rc>0?'block':'none';if(me.rc>0)$('rci').style.width=((10-me.rc)/10*100)+'%';
@@ -830,7 +841,7 @@ function drawFogAndMap(){
   mmx.strokeStyle='#a38d5c';mmx.lineWidth=7*k;mmx.lineJoin='round';for(const n in MAP.lanes){mmx.beginPath();MAP.lanes[n].forEach((p,i)=>i?mmx.lineTo(X(p[0]),X(p[1])):mmx.moveTo(X(p[0]),X(p[1])));mmx.stroke()}
   mmx.fillStyle='#2f8a3a';for(const b of MAP.bushes){mmx.beginPath();mmx.arc(X(b[0]),X(b[1]),b[2]*k*.8,0,6.3);mmx.fill()}
   mmx.fillStyle='#555a60';for(const r of MAP.rocks){mmx.fillRect(X(r[0])-1,X(r[1])-1,2,2)}
-  for(const cp of MAP.camps){mmx.fillStyle=cp[0]==='baron'?'#b060ff':cp[0]==='dragon'?'#ff9a3a':'#d0c070';mmx.beginPath();mmx.arc(X(cp[1]),X(cp[2]),cp[0]==='baron'||cp[0]==='dragon'?4:2.5,0,6.3);mmx.fill()}
+  for(const cp of MAP.camps){mmx.fillStyle=cp[0]==='drovalt'?'#b060ff':cp[0]==='dragon'?'#ff9a3a':'#d0c070';mmx.beginPath();mmx.arc(X(cp[1]),X(cp[2]),cp[0]==='drovalt'||cp[0]==='dragon'?4:2.5,0,6.3);mmx.fill()}
   for(const id in bldObjs){const b=bldObjs[id];if(!b.alive)continue;mmx.fillStyle=b.team?'#ff5a4a':'#4a9cff';const s=b.kind==='n'?9:b.kind==='i'?6:5;mmx.fillRect(X(b.x)-s/2,X(b.z)-s/2,s,s)}
   for(const id in ent.m){const e=ent.m[id];mmx.fillStyle=e.team?'#ff7a6a':'#7ab4ff';mmx.fillRect(X(e.x)-1.5,X(e.z)-1.5,3,3)}
   for(const id in ent.j){const e=ent.j[id];mmx.fillStyle='#e0c060';mmx.fillRect(X(e.x)-1.5,X(e.z)-1.5,3,3)}
@@ -973,7 +984,7 @@ function mkMon(t){
   else if(t==='krug'||t==='krugB'){const m=MB(c,{flatShading:true});A(mesh(G.dod,m,.9*s,.8*s,.9*s,0,.9*s,0),mesh(G.dod,m,.5*s,.5*s,.5*s,0,1.65*s,.1*s),mesh(G.dod,m,.35*s,.35*s,.35*s,.8*s,1.1*s,0),mesh(G.dod,m,.35*s,.35*s,.35*s,-.8*s,1.1*s,0));eye(.18,1.7,.5,.08,0x6aff6a);eye(-.18,1.7,.5,.08,0x6aff6a)}
   else if(t==='sentinel'||t==='sentry'||t==='bramble'||t==='cinder'){const gl=t==='sentinel'||t==='sentry'?0x6ab8ff:0xff5a2a,m=MB(t==='sentinel'||t==='sentry'?0x4a5a78:0x6a3a30,{flatShading:true});A(mesh(G.dod,m,.8*s,.9*s,.7*s,0,1*s,0),mesh(G.dod,m,.45*s,.45*s,.45*s,0,1.9*s,0),mesh(G.sph,MBB(gl),.3*s,.3*s,.3*s,0,1.1*s,.45*s),mesh(G.sph,glow(gl,.35),.9*s,.9*s,.9*s,0,1.1*s,.4*s));for(const x of[-1,1])A(mesh(G.dod,m,.28*s,.7*s,.28*s,x*.95*s,1.1*s,0));eye(.14,1.95,.35,.08,gl);eye(-.14,1.95,.35,.08,gl)}
   else if(t==='dragon'){const m=MB(c,{flatShading:true});A(mesh(G.sph,m,1.4*s,1*s,2*s,0,1.2*s,0),mesh(G.sph,m,.8*s,.7*s,1*s,0,1.9*s,1.6*s),mesh(G.cone,MB(0x3a2a20),.15*s,.6*s,.15*s,.4*s,2.5*s,1.5*s),mesh(G.cone,MB(0x3a2a20),.15*s,.6*s,.15*s,-.4*s,2.5*s,1.5*s));for(const x of[-1,1]){const w=mesh(G.cone,MB(0xb04a1a),.4*s,2.6*s,.1*s,x*1.5*s,2*s,-.2*s);w.rotation.z=-x*1.1;A(w)}A(mesh(G.cone,m,.5*s,2.4*s,.5*s,0,1*s,-2*s).rotateX(-1.7),mesh(G.sph,glow(0xff7a2a,.3),3*s,2*s,3.5*s,0,1.3*s,0));eye(.3,2,2.1,.12,0xffee00);eye(-.3,2,2.1,.12,0xffee00)}
-  else if(t==='baron'){const m=MB(c,{flatShading:true});A(mesh(G.sph,m,1.8*s,1.3*s,1.8*s,0,1.5*s,0),mesh(G.sph,MB(0x2a1040),1.2*s,.6*s,1.2*s,0,2.4*s,.3*s));for(let i=0;i<6;i++){const a=i*1.047,tt=mesh(G.cone,MB(0x6a2aaa),.22*s,2*s,.22*s,Math.cos(a)*1.5*s,.9*s,Math.sin(a)*1.5*s);tt.rotation.set(Math.sin(a)*.8,0,-Math.cos(a)*.8);A(tt)}for(const x of[-1,1])eye(x*.5,2.2,1,.25,0xff40ff);A(mesh(G.sph,glow(0xa040ff,.3),4.4*s,3*s,4.4*s,0,1.6*s,0))}
+  else if(t==='drovalt'){const m=MB(c,{flatShading:true});A(mesh(G.sph,m,1.8*s,1.3*s,1.8*s,0,1.5*s,0),mesh(G.sph,MB(0x2a1040),1.2*s,.6*s,1.2*s,0,2.4*s,.3*s));for(let i=0;i<6;i++){const a=i*1.047,tt=mesh(G.cone,MB(0x6a2aaa),.22*s,2*s,.22*s,Math.cos(a)*1.5*s,.9*s,Math.sin(a)*1.5*s);tt.rotation.set(Math.sin(a)*.8,0,-Math.cos(a)*.8);A(tt)}for(const x of[-1,1])eye(x*.5,2.2,1,.25,0xff40ff);A(mesh(G.sph,glow(0xa040ff,.3),4.4*s,3*s,4.4*s,0,1.6*s,0))}
   else{A(mesh(G.sph,MB(c),s,s*.9,s,0,s*.9,0));eye(.35,1.2,.75,.12);eye(-.35,1.2,.75,.12)}
   g.add(shadow(1.2*s));return g}
 // per-element signature FX layered on top of the generic cast effects
@@ -1597,15 +1608,15 @@ function lilies(){
   lists.forEach((L,k)=>{if(!L.length)return;const im=new THREE.InstancedMesh(geos[k],mats[k],L.length);
     L.forEach((s,i)=>{const sc=k===0?2.6+rnd()*1.1:2.3+rnd()*1.0;o.position.set(s[0],.1,s[1]);o.rotation.set(0,rnd()*6.28,0);o.scale.set(sc,sc*(k===0?1:.9),sc);o.updateMatrix();im.setMatrixAt(i,o.matrix)});
     im.frustumCulled=false;world.add(im)})}
-// ---- Goat-Dragon objectives (Dragon: tan/orange, Baron: violet + aura) ----
+// ---- Goat-Dragon objectives (Dragon: tan/orange, Drovalt: violet + aura) ----
 let GOAT_DEF=null;function goatDef(){return GOAT_DEF||(GOAT_DEF=HR.parse(HR.b64buf(GOAT_B64)))}
 const __mkMon0=mkMon;
-mkMon=function(t){if(t!=='dragon'&&t!=='baron')return __mkMon0(t);
-  const g=new THREE.Group(),mat=HR.MAT();mat.color.setHex(t==='baron'?0xd8b0ff:0xffd0a8);mat.emissive.setHex(t==='baron'?0x34185a:0x4a2410);
-  const h=HR.build(goatDef(),mat),S=t==='baron'?1.5:1.05;h.mesh.scale.setScalar(S);g.add(h.mesh);g.add(shadow(t==='baron'?5.5:4));
-  if(t==='baron'){const a=mesh(G.sph,glow(0xa040ff,.14),8,5.5,8,0,3.2,0);g.add(a);const r=mesh(G.ring,glow(0xc070ff,.55),9,9,1);r.rotation.x=-Math.PI/2;r.position.y=.14;g.add(r);ANIM.push(tt=>{if(!g.parent&&!g.userData.live){return}r.scale.setScalar(9+Math.sin(tt*2)*.5);a.material.opacity=.12+.05*Math.sin(tt*3)})}
+mkMon=function(t){if(t!=='dragon'&&t!=='drovalt')return __mkMon0(t);
+  const g=new THREE.Group(),mat=HR.MAT();mat.color.setHex(t==='drovalt'?0xd8b0ff:0xffd0a8);mat.emissive.setHex(t==='drovalt'?0x34185a:0x4a2410);
+  const h=HR.build(goatDef(),mat),S=t==='drovalt'?1.5:1.05;h.mesh.scale.setScalar(S);g.add(h.mesh);g.add(shadow(t==='drovalt'?5.5:4));
+  if(t==='drovalt'){const a=mesh(G.sph,glow(0xa040ff,.14),8,5.5,8,0,3.2,0);g.add(a);const r=mesh(G.ring,glow(0xc070ff,.55),9,9,1);r.rotation.x=-Math.PI/2;r.position.y=.14;g.add(r);ANIM.push(tt=>{if(!g.parent&&!g.userData.live){return}r.scale.setScalar(9+Math.sin(tt*2)*.5);a.material.opacity=.12+.05*Math.sin(tt*3)})}
   h.go('Idle',0);h.mixer.update(Math.random()*2);h.t=t;h.S=S;g.userData.hr=h;return g};
-function monBreath(e,H){const dx=Math.cos(e.f),dz=Math.sin(e.f),s=1.3*H.S,col=H.t==='baron'?0xb060ff:0xff7a2a;
+function monBreath(e,H){const dx=Math.cos(e.f),dz=Math.sin(e.f),s=1.3*H.S,col=H.t==='drovalt'?0xb060ff:0xff7a2a;
   for(let k=0;k<11;k++)setTimeout(()=>{if(!ent.j[e.id])return;const d=(3.4+k*1.2)*s;puff(e.x+dx*d,3.8-k*.14,e.z+dz*d,col,7,5,.5,.95+k*.09,1)},650+k*80)}
 function monAnim(dt){for(const id in ent.j){const e=ent.j[id];if(e.x===null)continue;const g0=e.g.children[0],H=g0&&g0.userData.hr;if(!H)continue;
   const mv=e.mv||0;if(H.php===undefined)H.php=e.hp;const hurt=e.hp<H.php-1;H.php=e.hp;H.atkT=(H.atkT||1)-dt;
@@ -1644,7 +1655,7 @@ function terrain2(){const _t0=performance.now();
   let rs=20260101;const R=()=>(rs=(rs*16807)%2147483647)/2147483647;
   // --- river centerline samples (x,z,t,hw) ---
   T2.CL=[];for(let t=-222;t<=222;t+=2){const d=dRiv(t);T2.CL.push([(t+d)/SQ2,(t-d)/SQ2,t,hwRiv(t)])}
-  const camps=MAP.camps,bigC=camps.filter(c=>c[0]==='dragon'||c[0]==='baron'),smallC=camps.filter(c=>c[0]!=='dragon'&&c[0]!=='baron');
+  const camps=MAP.camps,bigC=camps.filter(c=>c[0]==='dragon'||c[0]==='drovalt'),smallC=camps.filter(c=>c[0]!=='dragon'&&c[0]!=='drovalt');
   const rocks=MAP.rocks,NEXC=[0,1].map(t=>{const n=MAP.nex[t],f=MAP.fount[t];return[(n[0]+f[0])/2,(n[1]+f[1])/2]});
   const LP=Object.values(MAP.lanes),LW=MAP.lw/2;
   const ldist=(x,z)=>{let d=1e9;for(const poly of LP)for(let i=0;i<poly.length-1;i++){const a=poly[i],b=poly[i+1],vx=b[0]-a[0],vz=b[1]-a[1];let u=((x-a[0])*vx+(z-a[1])*vz)/(vx*vx+vz*vz);u=u<0?0:u>1?1:u;const dx=x-a[0]-vx*u,dz=z-a[1]-vz*u,q=dx*dx+dz*dz;if(q<d)d=q}return Math.sqrt(d)};
@@ -1759,7 +1770,7 @@ function terrain2(){const _t0=performance.now();
   const water=new THREE.Mesh(wg,wm);water.userData.t2=1;water.renderOrder=2;water.frustumCulled=false;world.add(water);
   T2.bridges=[];
   // --- objective pits: stone rims, runes, embers ---
-  for(const c of bigC){const col=c[0]==='baron'?0x9a4aff:0xff7a2a,cx=c[1],cz=c[2],gy=HF(cx,cz);
+  for(const c of bigC){const col=c[0]==='drovalt'?0x9a4aff:0xff7a2a,cx=c[1],cz=c[2],gy=HF(cx,cz);
     const floor=mesh(G.disc,MBB(col,{transparent:true,opacity:.2,depthWrite:false}),10.5,10.5,1);floor.rotation.x=-Math.PI/2;floor.position.set(cx,gy+.12,cz);floor.userData.t2=1;world.add(floor);
     const rn=mesh(G.ring,MBB(col,{transparent:true,opacity:.7,side:THREE.DoubleSide}),9.2,9.2,1);rn.rotation.x=-Math.PI/2;rn.position.set(cx,gy+.16,cz);rn.userData.t2=1;world.add(rn);ANIM.push(tm=>{rn.material.opacity=.55+.2*Math.sin(tm*2+cx)});
     const rr=[];for(let k=0;k<22;k++){const a=k/22*6.283+R()*.2,d=12.4+R()*1.4;rr.push([cx+Math.cos(a)*d,cz+Math.sin(a)*d,1.5+R()*1.3])}
@@ -1771,14 +1782,13 @@ function terrain2(){const _t0=performance.now();
   const items=[],cellG=new Map(),minD=MOBL?9:7.6;let tries=MOBL?9000:15000;
   const fits=(x,z)=>{const k=Math.floor(x/minD)+','+Math.floor(z/minD);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=cellG.get((Math.floor(x/minD)+a)+','+(Math.floor(z/minD)+b));if(L)for(const q of L)if(Math.hypot(q[0]-x,q[1]-z)<minD)return false}return true};
   const cellAdd=(x,z)=>{const k=Math.floor(x/minD)+','+Math.floor(z/minD);(cellG.get(k)||cellG.set(k,[]).get(k)).push([x,z])};
-  for(let n=0;n<tries&&items.length<(MOBL?200:380);n++){const x=R()*288-144,z=R()*288-144;
-    const dl=ldist(x,z);if(dl<15.5)continue;const rq=riverQ(x,z);if(rq.rd<rq.hw+3.5)continue;if(NEXC.some(c=>Math.hypot(x-c[0],z-c[1])<34))continue;
-    if(camps.some(c=>Math.hypot(x-c[1],z-c[2])<((c[0]==='dragon'||c[0]==='baron')?17:9.5)))continue;if(MAP.bushes.some(b=>Math.hypot(x-b[0],z-b[1])<b[2]+.5))continue;
-    const k=Math.min(N-1,Math.max(0,Math.round((z-x0)/cell)))*N+Math.min(N-1,Math.max(0,Math.round((x-x0)/cell)));if(PM[k]>.25)continue;
-    const edge=Math.max(Math.abs(x),Math.abs(z))>128,f=fbm(x*.035,z*.035,41),dens=edge?.55:Math.max(0,(f-.5)*2.0);if(R()>dens)continue;if(!fits(x,z))continue;
-    const b=biomeAt(x,z),i=items.length;cellAdd(x,z);items.push({x,z,s:(edge?2.0:1.5)+R()*.9+(b>.3?-.1:.08),c:tcol(x,z,b,i)})}
-  // dense wall of trees along the map border
-  for(let n=0;n<(MOBL?45:110);n++){const side=n&3,u=R()*296-148,v=(R()<.5?-1:1)*(141+R()*8);const p=side<2?[v,u]:[u,v];const x=p[0],z=p[1];if(ldist(x,z)<10||NEXC.some(c=>Math.hypot(x-c[0],z-c[1])<30))continue;const b=biomeAt(x,z);if(!fits(x,z))continue;cellAdd(x,z);items.push({x,z,s:2.1+R()*.9,c:tcol(x,z,b,n)})}
+  const inPM=(x,z)=>{const k=Math.min(N-1,Math.max(0,Math.round((z-x0)/cell)))*N+Math.min(N-1,Math.max(0,Math.round((x-x0)/cell)));return PM[k]>.25};
+  const okF=(x,z)=>{if(ldist(x,z)<15.5)return false;const rq=riverQ(x,z);if(rq.rd<rq.hw+3.5)return false;if(NEXC.some(c=>Math.hypot(x-c[0],z-c[1])<34))return false;
+    if(camps.some(c=>Math.hypot(x-c[1],z-c[2])<((c[0]==='dragon'||c[0]==='drovalt')?17:9.5)))return false;if(MAP.bushes.some(b=>Math.hypot(x-b[0],z-b[1])<b[2]+5))return false;return !inPM(x,z)};
+  // sparse single trees, well spaced and mirrored: both halves of the jungle get exactly the same number (the only real cover is the hiding groves)
+  symScatter({n:MOBL?20:32,minD:MOBL?19:17,seed:4242,lim:128,ok:okF,size:q=>1.6+q()*.8}).forEach((p,i)=>{const b=biomeAt(p[0],p[1]);items.push({x:p[0],z:p[1],s:p[2]+(b>.3?-.1:.08),c:tcol(p[0],p[1],b,i)})});
+  // forest wall along the map border (mirrored)
+  symScatter({n:MOBL?44:72,minD:9,seed:9191,gen:q=>{const u=q()*296-148,v=(q()<.5?-1:1)*(141+q()*8);return q()<.5?[v,u]:[u,v]},ok:(x,z)=>ldist(x,z)>=10&&NEXC.every(c=>Math.hypot(x-c[0],z-c[1])>=30),size:q=>2.1+q()*.9}).forEach((p,i)=>{const b=biomeAt(p[0],p[1]);items.push({x:p[0],z:p[1],s:p[2],c:tcol(p[0],p[1],b,i)})});
   buildTrees(items,3.1).forEach(m=>{m.userData.t2=1;liftInst(m);world.add(m)});
   // --- boulders: river banks, camp rings, dire outcrops ---
   const br=[];const nb=MOBL?70:150;for(let n=0;n<4000&&br.length<nb;n++){const x=R()*290-145,z=R()*290-145,rq=riverQ(x,z),dl=ldist(x,z);if(dl<11.5)continue;if(NEXC.some(c=>Math.hypot(x-c[0],z-c[1])<30))continue;
@@ -1861,13 +1871,12 @@ function heroAnim(dt){entLift();monAnim(dt);for(const id in ent.h){const e=ent.h
 
 // hiding groves from the server (MAP.bushes entries with a 4th value: 1 = trees, 2 = stones)
 function groves(){const B=(MAP.bushes||[]).filter(b=>b[3]);if(!B.length)return;const d=new THREE.Object3D(),cl=new THREE.Color();let rs=7;const rnd2=()=>(rs=(rs*16807)%2147483647)/2147483647;
-  const T=[],R=[];for(const[bx,bz,r,ty]of B){const g=mesh(G.disc,new THREE.MeshBasicMaterial({color:ty===2?0x6a5a48:0x0e4a22,transparent:true,opacity:.45,depthWrite:false}),r+1.2,r+1.2,1);g.rotation.x=-Math.PI/2;g.position.set(bx,.22,bz);world.add(g);
+  const T=[],R=[];for(const[bx,bz,r,ty]of B){const g=mesh(G.disc,new THREE.MeshBasicMaterial({color:ty===2?0x6a5a48:0x0e4a22,transparent:true,opacity:.3,depthWrite:false}),r+1.2,r+1.2,1);g.rotation.x=-Math.PI/2;g.position.set(bx,.22,bz);world.add(g);
     const rg=mesh(G.ring,new THREE.MeshBasicMaterial({color:ty===2?0xc8b890:0x7aff9a,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false}),r+1.2,r+1.2,1);rg.rotation.x=-Math.PI/2;rg.position.set(bx,.24,bz);world.add(rg);
     const nT=Math.round(r*r*(ty===2?.08:.17)),nR=ty===2?Math.round(r*1.3):Math.round(r*.3);
     for(let i=0;i<nT;i++){const a=rnd2()*6.283,rr=Math.sqrt(rnd2())*(r-.5);T.push([bx+Math.cos(a)*rr,bz+Math.sin(a)*rr,1.7+rnd2()*1.6,bx-bz>0])}
     for(let i=0;i<nR;i++){const a=rnd2()*6.283,rr=Math.sqrt(rnd2())*(r-1);R.push([bx+Math.cos(a)*rr,bz+Math.sin(a)*rr,1.4+rnd2()*2.2,rnd2()*6])}}
-  world.add(...buildTrees(T.filter((p,i)=>!MOB||i%2===0).map(p=>({x:p[0],z:p[1],s:p[2]*.8})),3.3));
-  world.add(...buildRocks(R.map(p=>[p[0],p[1],p[2]*.5])))}
+}
 const __bw3=buildWorld;buildWorld=function(b){__bw3(b);try{groves()}catch(e){console.error('groves',e)}};
 // ===== landscape pass: outer ground, rolling hills, backdrop trees, mossy boulders, flower meadows =====
 function landscape(){
@@ -2093,4 +2102,84 @@ cv.addEventListener('touchend',endPan);cv.addEventListener('touchcancel',endPan)
 (function(){const prev=send;send=function(o){if(o&&o.t==='dir'&&(Math.abs(o.x)>.1||Math.abs(o.z)>.1)&&camFree)recenter();return prev(o)}})();
 
 const __bwZ=buildWorld;buildWorld=function(b){__bwZ(b);try{terrain2()}catch(e){console.error('terrain2',e)}};
+
+// ===================== v9: grove trees, Drovalt Dragon, curved waves, stealth HUD =====================
+// 1) Hiding groves: the server-side groves get real, dense trees / boulders (rebuilt after terrain2, which wipes earlier trees).
+function groveDress(){
+  const B=(MAP.bushes||[]).filter(b=>b[3]);if(!B.length)return;
+  let rs=31337;const q=()=>(rs=(rs*16807)%2147483647)/2147483647;const T=[],Rk=[];
+  for(const[bx,bz,r,ty]of B){
+    if(ty===1){const n=Math.max(4,Math.round(r*r*.085));for(let i=0;i<n;i++){const a=q()*6.283,rr=Math.sqrt(q())*(r-1.6);T.push({x:bx+Math.cos(a)*rr,z:bz+Math.sin(a)*rr,s:1.9+q()*.8})}}
+    else{const n=Math.max(6,Math.round(r*1.5));for(let i=0;i<n;i++){const a=q()*6.283,rr=Math.sqrt(q())*(r-1.4);Rk.push([bx+Math.cos(a)*rr,bz+Math.sin(a)*rr,1.1+q()*1.3])}}}
+  if(T.length)buildTrees(T,3.1).forEach(m=>{m.userData.t2=1;liftInst(m);world.add(m)});
+  if(Rk.length)buildRocks(Rk).forEach(m=>{m.userData.t2=1;m.userData.rock=1;liftInst(m);world.add(m)});
+}
+// 2) Drovalt Dragon: hovers over the killer's base, flaps 3 times; each flap sends a curved magic wave across the whole map.
+const DV_SPEED=62,DV_COL={1:{hex:0xc04aff,css:'#d070ff'},2:{hex:0x4aff9a,css:'#5affa8'},3:{hex:0xff3a2a,css:'#ff6a4a'}};
+const DVX={w:{},d:{},last:0,tex:{}};
+function dvTex(k){if(DVX.tex[k])return DVX.tex[k];const S=64,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),im=x.createImageData(S,S),sm=(a,b,v)=>{v=Math.min(1,Math.max(0,(v-a)/(b-a)));return v*v*(3-2*v)};
+  for(let py=0;py<S;py++)for(let px=0;px<S;px++){const u=px/(S-1),v=1-py/(S-1),e=sm(0,.14,u)*sm(0,.14,1-u);let a;if(k==='wall')a=Math.pow(1-v,1.5)*e*(.55+.45*Math.sin(u*40));else a=Math.pow(v,2.4)*e;const q=(py*S+px)*4;im.data[q]=im.data[q+1]=im.data[q+2]=255;im.data[q+3]=Math.max(0,Math.min(1,a))*255}
+  x.putImageData(im,0,0);return DVX.tex[k]=new THREE.CanvasTexture(c)}
+function dvStrip(N,tex,col,op,add){const g=new THREE.BufferGeometry(),p=new Float32Array((N+1)*6),u=new Float32Array((N+1)*4),ix=[];
+  for(let i=0;i<=N;i++){u.set([i/N,0,i/N,1],i*4);if(i<N){const q=i*2;ix.push(q,q+1,q+2,q+1,q+3,q+2)}}
+  g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('uv',new THREE.BufferAttribute(u,2));g.setIndex(ix);return dvMesh(g,tex,col,op,add)}
+function dvMesh(g,tex,col,op,add){const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,color:col,transparent:true,opacity:op,side:THREE.DoubleSide,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending,fog:false}));m.userData.op=op;m.frustumCulled=false;m.renderOrder=add?9:8;return m}
+function dvNewWave(kind,team,x,z,r){
+  const col=DV_COL[kind],N=72,ac=Math.atan2(-z,-x),half=Math.PI*.36,grp=new THREE.Group();
+  const wall=dvStrip(N,dvTex('wall'),col.hex,.72,false),trail=dvStrip(N,dvTex('trail'),col.hex,.62,false),glowW=dvMesh(wall.geometry,dvTex('wall'),0xffffff,.55,true),glowT=dvMesh(trail.geometry,dvTex('trail'),col.hex,.7,true);
+  grp.add(trail,glowT,wall,glowW);world.add(grp);
+  return{kind,team,x,z,a0:ac-half,a1:ac+half,N,wall,trail,glowW,glowT,grp,r0:r,t0:performance.now(),col}}
+function dvUpdWave(w,r){
+  const cp=w.wall.geometry.attributes.position.array,gp=w.trail.geometry.attributes.position.array,N=w.N,H=9+r*.016,tw=13;
+  for(let i=0;i<=N;i++){const a=w.a0+(w.a1-w.a0)*i/N,c=Math.cos(a),s=Math.sin(a),x=w.x+c*r,z=w.z+s*r,y=HF(x,z)+.25,ri=Math.max(0,r-tw),x2=w.x+c*ri,z2=w.z+s*ri;
+    cp[i*6]=x;cp[i*6+1]=y;cp[i*6+2]=z;cp[i*6+3]=x;cp[i*6+4]=y+H;cp[i*6+5]=z;
+    gp[i*6]=x2;gp[i*6+1]=HF(x2,z2)+.3;gp[i*6+2]=z2;gp[i*6+3]=x;gp[i*6+4]=y+.1;gp[i*6+5]=z}
+  w.wall.geometry.attributes.position.needsUpdate=true;w.trail.geometry.attributes.position.needsUpdate=true;
+  const fade=Math.max(0,Math.min(1,(440-r)/70));for(const m of[w.wall,w.trail,w.glowW,w.glowT])m.material.opacity=m.userData.op*fade;
+  if(Math.random()<.9){const a=w.a0+(w.a1-w.a0)*Math.random(),x=w.x+Math.cos(a)*r,z=w.z+Math.sin(a)*r;if(Math.abs(x-camX)<70&&Math.abs(z-camZ)<50)puff(x,HF(x,z)+1+Math.random()*5,z,w.col.hex,2,2.5,.6,.32,1)}}
+function dvKillWave(w){world.remove(w.grp);for(const m of[w.wall,w.trail,w.glowW,w.glowT])m.material.dispose();w.wall.geometry.dispose();w.trail.geometry.dispose()}
+function dvNewFlyer(id,team,x,z){
+  const g=new THREE.Group(),m=mkMon('drovalt');m.scale.setScalar(2.6);
+  for(const c of m.children.slice())if(c.geometry===G.disc)m.remove(c);     // drop the baked-in ground shadow (the dragon hovers)
+  const sh=shadow(7);sh.position.y=.1;g.add(sh);g.add(m);world.add(g);const f=Math.atan2(-z,-x);g.rotation.y=-f+Math.PI/2;
+  return{id,team,x,z,g,m,H:m.userData.hr,flap:0}}
+function dvKillFlyer(d){world.remove(d.g)}
+function dvReset(){for(const k in DVX.w)dvKillWave(DVX.w[k]);for(const k in DVX.d)dvKillFlyer(DVX.d[k]);DVX.w={};DVX.d={}}
+function dvTick(t){const dt=Math.min(.1,Math.max(0,t-DVX.last));DVX.last=t;const now=performance.now();
+  for(const id in DVX.d){const d=DVX.d[id],H=d.H;
+    if(H){if(H.castT>0){H.castT-=dt;if(H.castT<=0){const a=H.act[H.cur];if(a)a.fadeOut(.25);H.cur='';H.castT=0}}if(H.castT<=0)H.go('Fly',.3);H.mixer.timeScale=d.flap>0?2.3:1;H.mixer.update(dt)}
+    d.flap=Math.max(0,d.flap-dt);d.g.position.y=HF(d.x,d.z);d.m.position.y=12+Math.sin(t*1.8)*.8+(d.flap>0?Math.sin(d.flap*16)*.45:0)}
+  for(const k in DVX.w){const w=DVX.w[k],r=Math.min(445,w.r0+DV_SPEED*(now-w.t0)/1000);dvUpdWave(w,r)}}
+DVX.snap=function(m){const now=performance.now(),sw=new Set(),sd=new Set();
+  if(m.dw)for(const a of m.dw){const[kind,team,x,z,r]=a,key=kind+':'+team;sw.add(key);let w=DVX.w[key];if(!w)w=DVX.w[key]=dvNewWave(kind,team,x,z,r);else{const pr=w.r0+DV_SPEED*(now-w.t0)/1000;if(Math.abs(pr-r)>4){w.r0=r;w.t0=now}}}
+  for(const k in DVX.w)if(!sw.has(k)){dvKillWave(DVX.w[k]);delete DVX.w[k]}
+  if(m.dg)for(const a of m.dg){const[id,team,x,z,n]=a;sd.add(String(id));if(!DVX.d[id])DVX.d[id]=dvNewFlyer(id,team,x,z);DVX.d[id].n=n}
+  for(const k in DVX.d)if(!sd.has(k)){dvKillFlyer(DVX.d[k]);delete DVX.d[k]}};
+DVX.ev=function(e){
+  if(e.k==='dvf'){const d=DVX.d[e.id],col=DV_COL[e.n],mine=e.team===myTeam;
+    if(d){d.flap=1.8;if(d.H)try{d.H.cast('Breath')}catch(x){}}
+    ringFx(e.x,e.z,18,col.hex,1.1);puff(e.x,5,e.z,col.hex,36,13,1.1,.5);shake(.7);tone(85,.8,'sawtooth',.12,45);
+    const T=[null,
+      [mine?'Drovalt flaps its wings (1/3)':'Drovalt flaps its wings (1/3)',mine?'Wave of Ruin: enemies lose 10% of their current HP':'Wave of Ruin incoming: you lose 10% of your current HP'],
+      [mine?'Drovalt flaps again (2/3)':'Enemy Drovalt flaps again (2/3)',mine?'Wave of Renewal: allies heal 30% missing HP, +20% missing mana':'Enemy wave heals their team: 30% missing HP, 20% missing mana'],
+      [mine?'Drovalt final flap (3/3)':'Drovalt final flap (3/3)',mine?'Enemies lose 30% HP, those under 30% die. Allies +60 damage':'Wave of Doom: you lose 30% HP, under 30% you DIE']][e.n];
+    announce(T[0],T[1],mine?'blue':'red',null,e.n===3)}
+  else if(e.k==='dvh'){floatTxt(e.x,e.z,'+'+e.v,'#6aff9a',17,3.4);puff(e.x,1.6,e.z,0x5aff9a,8,3,.7,.22,2)}
+  else if(e.k==='dvb'){floatTxt(e.x,e.z,'+60 DMG','#ffd24a',15,4);puff(e.x,1.6,e.z,0xffd24a,8,3,.7,.22,2)}};
+const __onSnapV9=onSnap;onSnap=function(m){__onSnapV9(m);try{DVX.snap(m)}catch(e){console.error('dv snap',e)}};
+const __onEvV9=onEv;onEv=function(e){if(e&&(e.k==='dvf'||e.k==='dvh'||e.k==='dvb')){try{DVX.ev(e)}catch(x){console.error('dv ev',x)}return}return __onEvV9(e)};
+// minimap: waves are drawn as curved arcs after the fog layer, so BOTH teams can follow them across the map
+function drawDvMM(){const W=260,k=W/300,X=x=>(x+150)*k,now=performance.now();mmx.save();mmx.lineCap='round';
+  for(const key in DVX.w){const w=DVX.w[key],r=Math.min(445,w.r0+DV_SPEED*(now-w.t0)/1000),cx=X(w.x),cz=X(w.z);
+    mmx.shadowColor=w.col.css;mmx.shadowBlur=9;mmx.strokeStyle=w.col.css;mmx.globalAlpha=.95;mmx.lineWidth=3.4;mmx.beginPath();mmx.arc(cx,cz,r*k,w.a0,w.a1);mmx.stroke();
+    mmx.globalAlpha=.4;mmx.lineWidth=8;mmx.beginPath();mmx.arc(cx,cz,Math.max(.1,(r-5)*k),w.a0,w.a1);mmx.stroke()}
+  mmx.shadowBlur=0;mmx.globalAlpha=1;
+  for(const id in DVX.d){const d=DVX.d[id],pulse=.6+.4*Math.sin(now/220);mmx.strokeStyle=d.team===myTeam?'#6ac8ff':'#ff6a5a';mmx.lineWidth=2;mmx.globalAlpha=pulse;mmx.beginPath();mmx.arc(X(d.x)+(d.team?-9:9),X(d.z)+(d.team?9:-9),8,0,6.3);mmx.stroke();mmx.globalAlpha=1;mmx.font='13px serif';mmx.textAlign='center';mmx.textBaseline='middle';mmx.fillText('🐉',X(d.x)+(d.team?-9:9),X(d.z)+(d.team?9:-9))}
+  mmx.restore()}
+const __dfmV9=drawFogAndMap;drawFogAndMap=function(){__dfmV9();try{drawDvMM()}catch(e){}};
+// 3) stealth HUD chip: shows whether you are hidden in a grove or currently revealed by a spell/attack
+(function(){const c=document.createElement('div');c.id='hidchip';c.style.cssText='position:fixed;left:50%;top:90px;transform:translateX(-50%);padding:5px 14px;border-radius:14px;font:700 13px system-ui,sans-serif;letter-spacing:.04em;color:#fff;background:rgba(10,40,20,.8);border:1px solid #5aff9a;display:none;z-index:6;pointer-events:none';document.body.appendChild(c);
+  const uh=updateHUD;updateHUD=function(){uh();try{const h=me&&me.hd;if(h===1){c.textContent='🌿 HIDDEN - enemies cannot see you';c.style.borderColor='#5aff9a';c.style.display='block'}else if(h===2){c.textContent='👁 REVEALED - your spell hit exposed you';c.style.borderColor='#ff6a5a';c.style.display='block'}else c.style.display='none'}catch(e){}}})();
+const __bwV9=buildWorld;buildWorld=function(b){try{dvReset()}catch(e){}__bwV9(b);ANIM.push(dvTick);try{groveDress()}catch(e){console.error('groveDress',e)}};
+
 </script></body></html>
