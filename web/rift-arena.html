@@ -482,7 +482,7 @@ function buildWorld(blds){
     // nexus pad (the base sits BELOW the respawn platform)
     world.add(mesh(G.cyl,MB(t?0x6a4a46:0x56667a),6.6,.5,6.6,n[0],.2,n[1]),mesh(G.cyl,stone,5.8,.8,5.8,n[0],.45,n[1]),mesh(G.cyl,stoneD,5,1.1,5,n[0],.8,n[1]));
     const tr=mesh(G.ring,MBB(tc,{transparent:true,opacity:.8,side:THREE.DoubleSide}),6.2,6.2,1);tr.rotation.x=-Math.PI/2;tr.position.set(n[0],1.05,n[1]);world.add(tr);
-    for(let i=0;i<6;i++){const a=i/6*6.283+.5,px=n[0]+Math.cos(a)*9,pz=n[1]+Math.sin(a)*9;if(Math.hypot(px-f[0],pz-f[1])<17)continue;world.add(mesh(G.cyl,stone,.8,5,.8,px,2.5,pz),mesh(G.cyl,stoneD,1.1,.5,1.1,px,.4,pz),mesh(G.oct,MBB(tc),.55,.8,.55,px,5.6,pz))}
+    for(let i=0;i<0;i++){const a=i/6*6.283+.5,px=n[0]+Math.cos(a)*9,pz=n[1]+Math.sin(a)*9;if(Math.hypot(px-f[0],pz-f[1])<17)continue;world.add(mesh(G.cyl,stone,.8,5,.8,px,2.5,pz),mesh(G.cyl,stoneD,1.1,.5,1.1,px,.4,pz),mesh(G.oct,MBB(tc),.55,.8,.55,px,5.6,pz))}
     // respawn platform floor, rune ring, carved rim with two stair openings, crystal pillars, braziers and banners
     world.add(mesh(G.cyl,MB(t?0x6a4a46:0x56667a),14.2,.5,14.2,px0,.12,pz0),mesh(G.cyl,stone,13.2,.7,13.2,px0,.4,pz0),mesh(G.cyl,stoneD,11.6,.9,11.6,px0,.7,pz0));
     const rr=mesh(G.ring,MBB(tc,{transparent:true,opacity:.75,side:THREE.DoubleSide}),11.2,11.2,1);rr.rotation.x=-Math.PI/2;rr.position.set(px0,1.2,pz0);world.add(rr);
@@ -2120,8 +2120,8 @@ addEventListener('mousemove',e=>{if(!panM)return;if(!panM.drag&&Math.hypot(e.cli
 addEventListener('mouseup',e=>{if(!panM)return;const p=panM;panM=null;cv.style.cursor='';if(!p.drag&&e.button===0&&inGame)clickWorld(p.sx,p.sy)});
 // touch: one finger on the map pans
 cv.addEventListener('touchstart',e=>{if(!inGame||panT)return;const t=e.changedTouches[0];panT={id:t.identifier,x:t.clientX,y:t.clientY};e.preventDefault()},{passive:false});
-cv.addEventListener('touchmove',e=>{if(!panT)return;for(const t of e.changedTouches)if(t.identifier===panT.id){panPx(panT.x,panT.y,t.clientX,t.clientY);panT.x=t.clientX;panT.y=t.clientY;e.preventDefault()}},{passive:false});
-const endPan=e=>{if(!panT)return;for(const t of e.changedTouches)if(t.identifier===panT.id)panT=null};
+cv.addEventListener('touchmove',e=>{if(!panT)return;for(const t of e.changedTouches)if(panT&&t.identifier===panT.id){panPx(panT.x,panT.y,t.clientX,t.clientY);panT.x=t.clientX;panT.y=t.clientY;e.preventDefault()}},{passive:false});
+const endPan=e=>{if(!panT)return;for(const t of e.changedTouches)if(panT&&t.identifier===panT.id)panT=null};
 cv.addEventListener('touchend',endPan);cv.addEventListener('touchcancel',endPan);
 // minimap: click/drag jumps the camera; right-click sends your hero there
 (function(){const mm=$('mmc');let down=false;
@@ -5949,12 +5949,13 @@ function nmMat(key,team,om,geo,tint){
   const tc=NM_TEAM[team],p={color:om.color?om.color.clone():new THREE.Color(0xffffff),side:om.side,transparent:om.transparent,opacity:om.opacity,vertexColors:!!(geo&&geo.attributes.color)};
   if(om.map){om.map.encoding=THREE.LinearEncoding;p.map=om.map}
   const nm=om.name||'';
-  if(key==='turret'){p.color=new THREE.Color(team?0x9a5048:0x4c66a8);p.emissive=new THREE.Color(team?0x1c0502:0x030a1c)}
-  else if(key==='inhib'){p.color.lerp(tc,.22).multiplyScalar(.9)}
-  else if(key==='base'){if(/Cladding/.test(nm)){p.color=new THREE.Color(team?0xffbdb0:0xbad2ff)}else if(/Metal/.test(nm)){p.color=new THREE.Color(team?0xb06a60:0x607ab8)}p.emissive=tc.clone().multiplyScalar(.06)}
-  else if(key==='inner'){if(nm==='Vert_003'&&!team&&NM.innerBlue)p.map=NM.innerBlue;if(/Sphere/.test(nm)&&p.map){p.emissive=new THREE.Color(0xffffff);p.emissiveMap=p.map;p.emissiveIntensity=.8}p.color=new THREE.Color(1.25,1.25,1.25)}
+  if(key==='turret'){p.color=new THREE.Color(team?0x2c2326:0xdfe9f7);p.emissive=new THREE.Color(team?0x3a0806:0x0a2a5a)}
+  else if(key==='inhib'){if(team){p.color.multiplyScalar(.35).lerp(new THREE.Color(0x3a0a0a),.35)}else{p.color.lerp(new THREE.Color(0xe8f0ff),.55).multiplyScalar(1.05)}}
+  else if(key==='base'){if(/Cladding/.test(nm)){p.color=new THREE.Color(team?0x2c2326:0xe3ecfb)}else if(/Metal/.test(nm)){p.color=new THREE.Color(team?0x6a1c1a:0x4c70b8)}p.emissive=tc.clone().multiplyScalar(.06)}
+  else if(key==='inner'){if(nm==='Vert_003'&&!team&&NM.innerBlue)p.map=NM.innerBlue;if(/Sphere/.test(nm)&&p.map){p.emissive=new THREE.Color(0xffffff);p.emissiveMap=p.map;p.emissiveIntensity=.8}p.color=team?new THREE.Color(.5,.42,.42):new THREE.Color(1.45,1.5,1.6)}
   const m=new THREE.MeshLambertMaterial(p);NM.mat[id]=m;return m}
 function nmAnimated(w,key,phase){const g=NM.m[key];if(!g||!g.animations.length)return;const mx=new THREE.AnimationMixer(w.userData.inner);const a=mx.clipAction(g.animations[0]);a.play();NM.mx.push({mx,ph:phase||0,d:g.animations[0].duration})}
+
 function nmBuildings(){
   if(!NM.ok||typeof bldInfo==='undefined'||!bldInfo)return;NM.mx.length=0;
   for(const b of bldInfo){const g=b.g;if(!g||g.userData.nm)continue;
@@ -5966,11 +5967,19 @@ function nmBuildings(){
       let dx=-b.x,dz=-b.z;if(b.lane!=='nex'){const o=bldInfo.find(q=>q.kind==='t'&&q.team===b.team&&q.lane===b.lane&&q.tier===b.tier-1);if(o){dx=o.x-b.x;dz=o.z-b.z}}
       w.rotation.y=Math.atan2(dx,dz)}
     g.add(w);g.userData.nm=1;
-    if(b.kind==='n'){const cr=mesh(G.ico,MBB(TEAMC[b.team],{transparent:true,opacity:.92}),1.5,2.4,1.5,0,6.4,0);g.add(cr);ANIM.push(tm=>{cr.rotation.y=tm*.6;cr.position.y=6.4+Math.sin(tm*1.2)*.35})}
+    if(b.kind==='n'){
+      {const f=(MAP.fount&&MAP.fount[b.team])||[b.x-14,b.z+14];   // four spires stand outside the pad, exactly where the old ring posts were (the two nearest the fountain are skipped)
+        for(let k=0;k<6;k++){const a=k/6*6.283+.5,lx=Math.cos(a)*9,lz=Math.sin(a)*9;if(Math.hypot(b.x+lx-f[0],b.z+lz-f[1])<17)continue;const sp=mkSpire(b.team,11);sp.position.set(lx,.2,lz);sp.rotation.y=-a;g.add(sp)}}
+      const cr=mesh(G.ico,MBB(TEAMC[b.team],{transparent:true,opacity:.92}),1.4,2.3,1.4,0,8.6,0);g.add(cr);
+      const glowS=mesh(G.sph,glow(TEAMC[b.team],.3),2.6,3.2,2.6,0,8.6,0);g.add(glowS);
+      const orbs=[];for(let k=0;k<6;k++){const o2=mesh(G.oct,MBB(k%2?(b.team?0xff8a78:0xffffff):TEAMC[b.team]),.34,.58,.34,0,0,0),h2=mesh(G.sph,glow(TEAMC[b.team],.35),.8,.8,.8,0,0,0);o2.add(h2);g.add(o2);orbs.push(o2)}
+      const trail=mesh(G.ring,MBB(TEAMC[b.team],{transparent:true,opacity:.35,side:THREE.DoubleSide}),4.5,4.5,1);trail.rotation.x=-Math.PI/2;trail.position.y=8.6;g.add(trail);
+      ANIM.push(tm=>{cr.rotation.y=tm*.7;cr.position.y=8.6+Math.sin(tm*1.2)*.3;glowS.position.y=cr.position.y;glowS.scale.setScalar(2.6+Math.sin(tm*2.4)*.25);trail.position.y=cr.position.y;trail.scale.setScalar(4.5+Math.sin(tm*1.5)*.2);
+        for(let k=0;k<orbs.length;k++){const a=tm*.9+k*1.0472,r=4.5+Math.sin(tm*.8+k)*.35,o2=orbs[k];o2.position.set(Math.cos(a)*r,cr.position.y+Math.sin(tm*1.7+k*1.9)*.9+(k%2?.5:-.3),Math.sin(a)*r);o2.rotation.y=tm*2+k;o2.rotation.z=Math.sin(tm+k)*.4}})}
     else{const orb=mesh(G.oct,MBB(TEAMC[b.team]),.5,.75,.5,0,h+.9,0);g.add(orb);ANIM.push(tm=>{orb.position.y=h+.9+Math.sin(tm*2+b.id)*.2;orb.rotation.y=tm*1.5});
       const ring=mesh(G.ring,MBB(TEAMC[b.team],{transparent:true,opacity:.55,side:THREE.DoubleSide}),2.6,2.6,1);ring.rotation.x=-Math.PI/2;ring.position.y=.25;g.add(ring)}
     if(key==='inner')nmAnimated(w,'inner',b.id*.37);
-    if(g.userData.bar)g.userData.bar.position.y=h+(b.kind==='n'?1.2:2.2)}
+    if(g.userData.bar)g.userData.bar.position.y=h+(b.kind==='n'?3.4:2.2)}
   if(NM.mx.length)ANIM.push(tm=>{for(const q of NM.mx)q.mx.setTime(((tm*.9+q.ph)%q.d))})}
 // ---- wizard minions: team palette, walk cycle driven by a vertex shader + body bob/lean, attack lunge ----
 function nmPalette(team){
@@ -6009,5 +6018,26 @@ function nmMinAnim(tm){const dt=Math.min(.1,Math.max(0,tm-__nmT));__nmT=tm;
 const __oeV13=onEv;onEv=function(e){if(e&&e.k==='at'){const m=ent.m[e.a],N=m&&m.g&&m.g.children[0]&&m.g.children[0].userData.nm;if(N)N.atk=.35}return __oeV13.apply(this,arguments)};
 const __bwV13=buildWorld;buildWorld=function(b){__bwV13(b);ANIM.push(nmMinAnim);
   const run=()=>{try{nmBuildings()}catch(e){console.error('nmBuildings',e)}};if(NM.ok)run();else NM.cb.push(run)};
+
+// ---- procedural spire tower (flared ribs that cross at the waist, egg-shaped cage with a platform, glass core, needle top) ----
+const SPG={};
+function spireGeos(){if(SPG.ok)return SPG;const H=10,R=1.7,wst=.16,mk=(pts,r)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),20,r,4,false),lo=[],up=[];
+  for(let i=0;i<8;i++){const a0=i/8*6.2832,sg=i%2?1:-1,pl=[],pu=[];
+    for(let k=0;k<=8;k++){const t=k/8,r=R*Math.pow(1-t,1.8)+wst,a=a0+sg*t*1.0;pl.push(new THREE.Vector3(Math.cos(a)*r,t*H*.46,Math.sin(a)*r))}
+    for(let k=0;k<=8;k++){const t=k/8,r=wst+.62*Math.pow(Math.sin(Math.PI*t),.85),a=a0-sg*(1-t)*.35;pu.push(new THREE.Vector3(Math.cos(a)*r,H*.46+t*H*.33,Math.sin(a)*r))}
+    lo.push(mk(pl,.13));up.push(mk(pu,.085))}
+  SPG.lo=lo;SPG.up=up;SPG.disc=new THREE.CylinderGeometry(1,1,1,24);SPG.cone=new THREE.ConeGeometry(1,1,8);SPG.tor=new THREE.TorusGeometry(1,.06,6,28);SPG.ok=1;return SPG}
+function mkSpire(team,h){
+  const S=spireGeos(),tc=NM_TEAM[team],cream=new THREE.MeshLambertMaterial(team?{color:0x2a2125,emissive:0x240403}:{color:new THREE.Color(0xe9dcbd).lerp(tc,.1)}),
+    plat=new THREE.MeshLambertMaterial({color:team?0x3a3034:0x8fa4b6}),glass=new THREE.MeshLambertMaterial({color:tc,emissive:tc.clone().multiplyScalar(.6),transparent:true,opacity:.8}),g=new THREE.Group(),H=10,R=1.7;
+  for(const q of S.lo)g.add(new THREE.Mesh(q,cream));for(const q of S.up)g.add(new THREE.Mesh(q,cream));
+  const add=(geo,m,sx,sy,sz,y)=>{const o=new THREE.Mesh(geo,m);o.scale.set(sx,sy,sz);o.position.y=y;g.add(o);return o};
+  add(S.disc,plat,R*1.3,.35,R*1.3,.17);add(S.disc,cream,R*1.38,.22,R*1.38,.08);
+  const r1=add(S.tor,cream,R*1.15,1,R*1.15,.4);r1.rotation.x=Math.PI/2;
+  add(S.disc,glass,.26,H*.8,.26,H*.4);
+  add(S.disc,plat,.62,.12,.62,H*.62);
+  const wr=add(S.tor,cream,.3,1,.3,H*.46);wr.rotation.x=Math.PI/2;
+  add(S.cone,cream,.42,H*.17,.42,H*.79+H*.085);add(S.cone,cream,.07,H*.12,.07,H*.96+H*.02);
+  g.traverse(o=>{o.frustumCulled=false});g.scale.setScalar(h/H);return g}
 
 </script></body></html>
