@@ -6121,4 +6121,82 @@ onEv=function(e){
   setTimeout(()=>{ringFx(tx,tz,2.2+st*.5,col,.4,.5);puff(tx,1.2,tz,col,6+st*3,4,.35,.22);puff(tx,1.2,tz,0xffffff,3,3,.25,.18);if(st>=3)shake&&shake(.12)},life*1000)};
 })();
 
+
+// ===== v15: Black Hole swallows tiny planets and constellations =====
+(function(){
+let GT=null;function gt(){if(GT)return GT;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.3,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return GT=new THREE.CanvasTexture(c)}
+function ptex(kind){const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');
+  const bands=(cols)=>{for(let i=0;i<16;i++){x.fillStyle=cols[i%cols.length];x.fillRect(0,i*4,128,4.2)}};
+  if(kind===0){bands(['#e8b878','#c98b4e','#f2d9a8','#b8723c','#e0a868'])}
+  else if(kind===1){bands(['#9fd8ff','#6ab0ee','#cdeaff','#4f94d8'])}
+  else if(kind===2){x.fillStyle='#8a2a1a';x.fillRect(0,0,128,64);for(let i=0;i<40;i++){x.fillStyle=Math.random()<.5?'#ff7a2a':'#4a1008';x.beginPath();x.arc(Math.random()*128,Math.random()*64,2+Math.random()*5,0,6.3);x.fill()}}
+  else if(kind===3){x.fillStyle='#9a9aa4';x.fillRect(0,0,128,64);for(let i=0;i<30;i++){x.fillStyle=Math.random()<.5?'#6a6a74':'#c2c2ca';x.beginPath();x.arc(Math.random()*128,Math.random()*64,1.5+Math.random()*4,0,6.3);x.fill()}}
+  else{bands(['#c8f0c0','#58b87a','#2f7ec0','#7fd6a0'])}
+  const t=new THREE.CanvasTexture(c);return t}
+const PL=[{k:0,r:.55,h:0xffc27a,ring:0},{k:1,r:.42,h:0x8fd0ff,ring:1},{k:2,r:.34,h:0xff7040,ring:0},{k:3,r:.26,h:0xcfcfe0,ring:0},{k:4,r:.4,h:0x80e0b0,ring:0}];
+const CL=[{c:[.75,.88,1],g:[0,1,2,3,4,5],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[2,5]]},{c:[1,.88,.55],e:[[0,1],[1,2],[2,3],[3,4],[1,4]]},{c:[.9,.7,1],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[1,5]]}];
+const TN=220;
+const sm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+const live=new Map();
+function make(id,x,z,r,core){
+  const y0=window.HF?HF(x,z):0,R=Math.max(6,r*1.05),g=new THREE.Group();g.position.set(x,y0,z);fxG.add(g);
+  // planets
+  const pl=PL.map((d,i)=>{const grp=new THREE.Group(),m=new THREE.Mesh(new THREE.SphereGeometry(d.r,16,12),new THREE.MeshLambertMaterial({map:ptex(d.k),emissive:d.h,emissiveIntensity:.22}));grp.add(m);
+    let rg=null;if(d.ring){rg=new THREE.Mesh(new THREE.RingGeometry(d.r*1.5,d.r*2.3,32),new THREE.MeshBasicMaterial({color:0xbfe6ff,transparent:true,opacity:.7,side:THREE.DoubleSide,depthWrite:false}));rg.rotation.x=Math.PI/2.4;grp.add(rg)}
+    const hs=new THREE.Sprite(new THREE.SpriteMaterial({map:gt(),color:d.h,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}));hs.scale.setScalar(d.r*4.2);grp.add(hs);
+    grp.visible=false;g.add(grp);return{grp,m,hs,d,t0:.05+i*.95,dur:2.5,th0:i*1.9+.4,R0:R*(1.0+.08*(i%3)),done:0}});
+  // constellations
+  const stars=[],ST=18,sp=new Float32Array(ST*3),sc=new Float32Array(ST*3);
+  CL.forEach((c,j)=>{const R0=R*(.92+.1*j),th0=j*2.1+.9,t0=.25+j*.95;for(let i=0;i<6;i++){const dr=(Math.random()-.5)*2.6,da=(Math.random()-.5)*.55;stars.push({j,i,c:c.c,dr,da,dh:(Math.random()-.5)*1.4,R0:R0+dr,th0:th0+da,t0,dur:2.9,dl:(dr+1.3)/2.6*1.0,tw:Math.random()*6,x:0,y:0,z:0,b:0})}});
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(sp,3));sg.setAttribute('color',new THREE.BufferAttribute(sc,3));
+  const sPts=new THREE.Points(sg,new THREE.PointsMaterial({size:.8,map:gt(),vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));sPts.frustumCulled=false;g.add(sPts);
+  const edges=[];CL.forEach((c,j)=>c.e.forEach(e=>edges.push([j*6+e[0],j*6+e[1]])));
+  const lp=new Float32Array(edges.length*6),lc=new Float32Array(edges.length*6),lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(lp,3));lg.setAttribute('color',new THREE.BufferAttribute(lc,3));
+  const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));lines.frustumCulled=false;g.add(lines);
+  // swirl trail particles
+  const tp=new Float32Array(TN*3),tc=new Float32Array(TN*3),tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(tp,3));tg.setAttribute('color',new THREE.BufferAttribute(tc,3));
+  const tPts=new THREE.Points(tg,new THREE.PointsMaterial({size:.38,map:gt(),vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));tPts.frustumCulled=false;g.add(tPts);
+  const T=[];for(let i=0;i<TN;i++)T.push({a:0,l:1,r:0,th:0,h:0,c:[0,0,0]});
+  const flash=new THREE.Sprite(new THREE.SpriteMaterial({map:gt(),color:0xcdb3ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));flash.position.y=1.4;g.add(flash);
+  return{id,g,x,z,y0,R,core,pl,stars,sPts,sg,lines,lg,edges,tPts,tg,T,ti:0,age:0,end:null,flash,fl:0}}
+function emit(b,r,th,h,c,n,life){for(let k=0;k<n;k++){const p=b.T[b.ti=(b.ti+1)%TN];p.a=0;p.l=life*(.7+Math.random()*.6);p.r=r+(Math.random()-.5)*.3;p.th=th+(Math.random()-.5)*.1;p.h=h;p.c=c}}
+function pos(b,r,th,hf){const x=b.x+Math.cos(th)*r,z=b.z+Math.sin(th)*r;return[Math.cos(th)*r,(window.HF?HF(x,z):0)-b.y0+hf,Math.sin(th)*r]}
+function step(b,dt){
+  b.age+=dt;const t=b.age,R=b.R,core=b.core||2,out=b.end!=null?1-sm(0,.5,b.end):1;if(b.end!=null)b.end+=dt;
+  b.fl=Math.max(0,b.fl-dt*2.5);b.flash.material.opacity=b.fl*.8;b.flash.scale.setScalar(2+b.fl*3);
+  // planets
+  for(const p of b.pl){const u=(t-p.t0)/p.dur;if(u<0||u>=1){p.grp.visible=false;if(u>=1&&!p.done){p.done=1;b.fl=1;emit(b,1.2,Math.random()*6.28,.8,[1,.8,1],10,.5);try{tone(160+Math.random()*80,.25,'sine',.035,70)}catch(e){}}continue}
+    const e=Math.pow(1-u,1.25),r=p.R0*e,th=p.th0+4.2*u+13*u*u*u,hf=.9+3.2*e,[lx,ly,lz]=pos(b,r,th,hf);
+    p.grp.visible=true;p.grp.position.set(lx,ly,lz);
+    const st=sm(.55,1,u),sc=(1-.75*sm(.7,1,u))*sm(0,.12,u);p.m.rotation.y=t*2;
+    // stretch toward the hole (tidal spaghettification), orient along the swirl direction
+    const dx=-Math.sin(th),dz=Math.cos(th);p.grp.rotation.y=-Math.atan2(dz,dx);p.grp.scale.set(sc*(1+3.2*st),sc*(1-.55*st),sc*(1-.55*st));p.hs.material.opacity=.6*out*sc;
+    p.m.material.opacity=1;p.grp.visible=out>.02;
+    const col=[(p.d.h>>16&255)/255,(p.d.h>>8&255)/255,(p.d.h&255)/255];emit(b,r,th-.05,hf*.9,col,1+(st>0?2:0),.55)}
+  // constellations
+  const sp=b.sg.attributes.position.array,sc2=b.sg.attributes.color.array;
+  for(let i=0;i<b.stars.length;i++){const s=b.stars[i];const u=Math.max(0,Math.min(1,(t-s.t0-s.dl)/(s.dur-1.0)));
+    if(t<s.t0+s.dl||u>=1){s.b=0;if(u>=1&&!s.done){s.done=1;emit(b,1,s.th0,.8,s.c,2,.4)}}
+    else{const e=Math.pow(1-u,1.3),r=s.R0*e,th=s.th0+3.6*u+11*u*u*u,hf=1.2+s.dh*e+3.2*e;const q=pos(b,r,th,hf);s.x=q[0];s.y=q[1];s.z=q[2];
+      s.b=sm(0,.18,u)*(1-sm(.82,1,u))*(.75+.25*Math.sin(t*9+s.tw))*out;if(Math.random()<.35)emit(b,r,th-.04,hf*.9,s.c,1,.5)}
+    sp[i*3]=s.x;sp[i*3+1]=s.y;sp[i*3+2]=s.z;sc2[i*3]=s.c[0]*s.b;sc2[i*3+1]=s.c[1]*s.b;sc2[i*3+2]=s.c[2]*s.b}
+  b.sg.attributes.position.needsUpdate=b.sg.attributes.color.needsUpdate=true;
+  const lp=b.lg.attributes.position.array,lc=b.lg.attributes.color.array;
+  b.edges.forEach((e,k)=>{const A=b.stars[e[0]],B=b.stars[e[1]];const f=Math.min(A.b,B.b)*.55;lp.set([A.x,A.y,A.z,B.x,B.y,B.z],k*6);const c=A.c;lc.set([c[0]*A.b*.55*(f>.01?1:0),c[1]*A.b*.55*(f>.01?1:0),c[2]*A.b*.55*(f>.01?1:0),c[0]*B.b*.55*(f>.01?1:0),c[1]*B.b*.55*(f>.01?1:0),c[2]*B.b*.55*(f>.01?1:0)],k*6)});
+  b.lg.attributes.position.needsUpdate=b.lg.attributes.color.needsUpdate=true;
+  // swirl trail
+  const tp=b.tg.attributes.position.array,tc=b.tg.attributes.color.array;
+  for(let i=0;i<TN;i++){const p=b.T[i];p.a+=dt;if(p.a>=p.l){tc[i*3]=tc[i*3+1]=tc[i*3+2]=0;continue}
+    p.th+=dt*4.5/(p.r+2);p.r=Math.max(0,p.r-dt*(1.5+7/(p.r+1)));const k=1-p.a/p.l,q=pos(b,p.r,p.th,p.h*(.5+.5*Math.min(1,p.r/R)));
+    tp[i*3]=q[0];tp[i*3+1]=q[1];tp[i*3+2]=q[2];const f=k*k*.8*out;tc[i*3]=p.c[0]*f;tc[i*3+1]=p.c[1]*f;tc[i*3+2]=p.c[2]*f}
+  b.tg.attributes.position.needsUpdate=b.tg.attributes.color.needsUpdate=true}
+let last=0;
+const __nw=BL.bhNew,__en=BL.bhEnd;
+BL.bhNew=function(id,x,z,r,core){__nw.apply(BL,arguments);try{if(!live.has(id))live.set(id,make(id,x,z,r,core))}catch(e){console.error('bh15',e)}};
+BL.bhEnd=function(id){__en.apply(BL,arguments);const b=live.get(id);if(b&&b.end==null)b.end=0};
+// drive from the render loop through the fx list
+(function tick(){requestAnimationFrame(tick);const n=performance.now(),dt=Math.min(.1,(n-(last||n))/1000);last=n;
+  for(const[id,b]of live){step(b,dt);if(b.age>7||(b.end!=null&&b.end>.7)){fxG.remove(b.g);b.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map&&o.material.map!==GT)o.material.map.dispose();o.material.dispose()}});live.delete(id)}}})();
+})();
+
 </script></body></html>
