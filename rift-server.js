@@ -42,16 +42,16 @@ const CH = [
 // ---- shared spell book (every champion uses the same 12 spells; switch pages to reach them) ----
 const SPELLS = [
   { n: 'Fireball', ic: '🔥', k: 'line', cd: 4, mp: 40, rng: 26, w: 1.5, spd: 34, dmg: [60, 14], ap: .6, ty: 'm', splash: 3.4, col: 0xff6a1a, d: 'Fiery orb that explodes on impact, hurting nearby foes.', lv: 1 },
-  { n: 'Prism Beam', ic: '🌈', k: 'line', chg: .8, beam: 1, cd: 9, mp: 70, rng: 34, w: 1.7, spd: 150, pierce: 1, dmg: [90, 20], ap: .8, ty: 'm', col: 0xff7af0, d: 'Piercing beam. Hits everything in a line.', lv: 1 },
-  { n: 'Water Orb', ic: '💧', k: 'line', cd: 3, mp: 28, rng: 24, w: 1.4, spd: 30, dmg: [35, 8], ap: .4, ty: 'm', slow: [40, 2], col: 0x4aa8ff, d: 'Soaking orb. Slows its target.', lv: 1 },
+  { n: 'Prism Beam', ic: '🌈', k: 'line', chg: .8, beam: 1, cd: 9, mp: 70, rng: 34, w: 1.7, spd: 150, pierce: 1, endBurst: 4.5, dmg: [90, 20], ap: .8, ty: 'm', col: 0xff7af0, d: 'Piercing beam. Hits everything in a line.', lv: 1 },
+  { n: 'Water Orb', ic: '💧', k: 'line', cd: 3, mp: 28, rng: 24, w: 1.4, spd: 30, dmg: [35, 8], ap: .4, ty: 'm', slow: [40, 2], splash: 3.2, splashSlow: 1, col: 0x4aa8ff, d: 'Soaking orb. Slows its target.', lv: 1 },
   { n: 'Arcane Trap', ic: '🪤', k: 'trap', cd: 10, mp: 50, rng: 24, r: 3.4, arm: 1, life: 30, dmg: [45, 10], ap: .4, ty: 'm', root: 2, col: 0xc070ff, d: 'Hidden rune. Roots the first foe who steps on it.', lv: 1 },
-  { n: 'Thunder', ic: '⚡', k: 'circle', cd: 8, mp: 60, rng: 30, r: 4.5, delay: 1, dmg: [85, 18], ap: .7, ty: 'm', stun: .4, col: 0xfff060, d: 'Lightning strikes a chosen spot after a short delay.', lv: 1 },
-  { n: 'Frost Shards', ic: '❄️', k: 'line', cd: 6, mp: 46, rng: 22, w: .9, spd: 42, cnt: 3, spread: .13, dmg: [26, 6], ap: .3, ty: 'm', slow: [25, 1.5], col: 0xbdf0ff, d: 'A fan of three icy shards.', lv: 1 },
-  { n: 'Wind Blink', ic: '🌀', k: 'flash', cd: 12, mp: 40, dist: 14, col: 0x9affd0, d: 'Blink forward. Stops at walls.', lv: 1 },
-  { n: 'Aegis', ic: '🛡️', k: 'shield', cd: 14, mp: 55, sh: [100, 20], ap: .6, dur: 4, col: 0x8be4ff, d: 'Barrier that absorbs damage.', lv: 1 },
-  { n: 'Gust', ic: '💨', k: 'line', cd: 7, mp: 36, rng: 20, w: 1.8, spd: 38, dmg: [18, 4], ap: .2, ty: 'm', kb: 9, col: 0xd8f8ff, d: 'Blast of wind that shoves foes back.', lv: 1 },
-  { n: 'Meteor', ic: '☄️', k: 'circle', cd: 40, mp: 110, rng: 40, r: 8, delay: 1.6, dmg: [190, 35], ap: .9, ty: 'm', kb: 7, stun: .5, col: 0xff8a2a, d: 'Huge impact. Damages and knocks back. Unlocks at level 3.', lv: 3 },
-  { n: 'Tornado', ic: '🌪️', k: 'line', torn: 1, cd: 14, mp: 70, rng: 22, w: 1.7, spd: 12, dmg: [40, 8], ap: .4, ty: 'm', col: 0xcfe8ef, d: 'Rolls through walls, towers and minions (damaging minions). Stops on the first enemy champion: lifts, stuns and twirls it for 2s (no damage). Unlocks at level 2.', lv: 2 },
+  { n: 'Thunder', ic: '⚡', k: 'circle', cd: 8, mp: 60, rng: 30, r: 4.5, delay: 1, echo: .45, dmg: [85, 18], ap: .7, ty: 'm', stun: .4, col: 0xfff060, d: 'Lightning strikes a chosen spot after a short delay.', lv: 1 },
+  { n: 'Frost Shards', ic: '❄️', k: 'line', cd: 6, mp: 46, rng: 22, w: .9, spd: 42, cnt: 3, spread: .13, splash: 2.2, dmg: [26, 6], ap: .3, ty: 'm', slow: [25, 1.5], col: 0xbdf0ff, d: 'A fan of three icy shards.', lv: 1 },
+  { n: 'Wind Blink', ic: '🌀', k: 'flash', cd: 12, mp: 40, dist: 14, land: { r: 5.5, dmg: [24, 5], ap: .25, kb: 5, slow: [25, 1.2] }, col: 0x9affd0, d: 'Blink forward. Stops at walls.', lv: 1 },
+  { n: 'Aegis', ic: '🛡️', k: 'shield', cd: 14, mp: 55, sh: [100, 20], ap: .6, dur: 4, share: 7, col: 0x8be4ff, d: 'Barrier that absorbs damage.', lv: 1 },
+  { n: 'Gust', ic: '💨', k: 'line', cd: 7, mp: 36, rng: 20, w: 1.8, spd: 38, dmg: [18, 4], ap: .2, ty: 'm', kb: 9, splash: 3.2, splashKb: 1, col: 0xd8f8ff, d: 'Blast of wind that shoves foes back.', lv: 1 },
+  { n: 'Meteor', ic: '☄️', k: 'circle', cd: 40, mp: 110, rng: 40, r: 8, delay: 1.6, echo: .4, dmg: [190, 35], ap: .9, ty: 'm', kb: 7, stun: .5, col: 0xff8a2a, d: 'Huge impact. Damages and knocks back. Unlocks at level 3.', lv: 3 },
+  { n: 'Tornado', ic: '🌪️', k: 'line', torn: 1, aoe: 4.5, cd: 14, mp: 70, rng: 22, w: 1.7, spd: 12, dmg: [40, 8], ap: .4, ty: 'm', col: 0xcfe8ef, d: 'Rolls through walls, towers and minions (damaging minions). Stops on the first enemy champion: lifts, stuns and twirls it for 2s (no damage). Unlocks at level 2.', lv: 2 },
   { n: 'Black Hole', ic: '🕳️', k: 'bh', cd: 120, mp: 150, rng: 36, r: 11, core: 2.8, life: 5, dEdge: [10, .8], dCore: [16, 1.2], ap: .15, col: 0x9a5aff, d: 'Flat gravity well. Drags foes in: ~50 dmg at the rim, ~80 at the core over 5s. Unlocks at level 6.', lv: 6 },
 ];
 for (const c of CH) c.sk = SPELLS;
@@ -241,7 +241,7 @@ const need = l => 200 + 90 * l;
   }
 })();
 const MAP_MSG = (() => ({ lanes: LANES, nex: NEX, fount: FOUNT, fr: FR, rocks: ROCKS, bushes: BUSHES, camps: CAMPS, lw: LANE_W }))();
-const DEFS_MSG = JSON.stringify({ ch: CH.map(c => ({ n: c.n, role: c.role, col: c.col, rng: c.rng, ms: c.ms, hp: c.hp[0], ad: c.ad[0] })), sp: SPELLS.map(x => ({ n: x.n, ic: x.ic, k: x.k, cd: x.cd, mp: x.mp, rng: x.rng || 0, r: x.r || 0, w: x.w || 0, dist: x.dist || 0, col: x.col, d: x.d, lv: x.lv || 1, core: x.core || 0, torn: x.torn ? 1 : 0, n3: x.cnt || 1, spread: x.spread || 0 })), items: ITEMS });
+const DEFS_MSG = JSON.stringify({ ch: CH.map(c => ({ n: c.n, role: c.role, col: c.col, rng: c.rng, ms: c.ms, hp: c.hp[0], ad: c.ad[0] })), sp: SPELLS.map(x => ({ n: x.n, ic: x.ic, k: x.k, cd: x.cd, mp: x.mp, rng: x.rng || 0, r: x.r || 0, w: x.w || 0, dist: x.dist || 0, col: x.col, d: x.d, lv: x.lv || 1, core: x.core || 0, torn: x.torn ? 1 : 0, n3: x.cnt || 1, spread: x.spread || 0, sr: x.splash || x.endBurst || x.aoe || (x.land ? x.land.r : 0) || x.share || 0, ec: x.echo ? 1 : 0 })), items: ITEMS });
 
 class Game {
   constructor(id) {
@@ -453,9 +453,12 @@ class Game {
         this.bhs.push({ id: this.nid++, team: h.team, o: h, x, z, r: ab.r, core: ab.core, t0: this.t, until: this.t + ab.life + 1.2, life: ab.life, eD: ab.dEdge[0] + ab.dEdge[1] * L + ab.ap * h.ap, cD: ab.dCore[0] + ab.dCore[1] * L + ab.ap * h.ap, acc: 0 }); break;
       }
       case 'flash': {
-        let d = 0; while (d < ab.dist && !blockedAt(h.x + dx * (d + .6), h.z + dz * (d + .6))) d += .6; fx.fx = r1(h.x); fx.fz = r1(h.z); h.x += dx * d; h.z += dz * d; h.path = []; h.chase = 0; fx.ax = r1(h.x); fx.az = r1(h.z); break;
+        let d = 0; while (d < ab.dist && !blockedAt(h.x + dx * (d + .6), h.z + dz * (d + .6))) d += .6; fx.fx = r1(h.x); fx.fz = r1(h.z); h.x += dx * d; h.z += dz * d; h.path = []; h.chase = 0; fx.ax = r1(h.x); fx.az = r1(h.z);
+        if (ab.land) { const ln = ab.land; this.applyArea(h, h.x, h.z, { dmg: ln.dmg, r: ln.r, kb: ln.kb, slow: ln.slow, ty: 'm' }, ln.dmg[0] + ln.dmg[1] * L + (ln.ap || 0) * h.ap); this.emit({ k: 'trg', x: r1(h.x), z: r1(h.z), r: ln.r, c: ab.col }, h.x, h.z); }
+        break;
       }
-      case 'shield': { h.sh = [ab.sh[0] + ab.sh[1] * L + (ab.ap || 0) * h.ap, this.t + ab.dur]; break; }
+      case 'shield': { const sv = ab.sh[0] + ab.sh[1] * L + (ab.ap || 0) * h.ap; h.sh = [sv, this.t + ab.dur];
+        if (ab.share) { for (const a of this.heroes) if (a !== h && a.team === h.team && !a.dead && hyp(a.x - h.x, a.z - h.z) < ab.share && !(a.sh[1] > this.t && a.sh[0] >= sv * .55)) { a.sh = [sv * .55, this.t + ab.dur]; a.dirty = true; } this.emit({ k: 'trg', x: r1(h.x), z: r1(h.z), r: ab.share, c: ab.col }, h.x, h.z); } break; }
     }
     this.emit(fx, h.x, h.z, h.team);
   }
@@ -524,7 +527,9 @@ class Game {
     for (const m of this.mons.slice()) this.tickMon(m, dt);
     for (const b of this.blds) if (b.kind === 't' && b.alive) this.tickTurret(b, dt);
     this.tickProj(dt); this.tickTraps(dt); this.tickDrovalt(dt);
-    for (let i = this.zn.length - 1; i >= 0; i--) { const z = this.zn[i]; z.t -= dt; if (z.t <= 0) { this.zn.splice(i, 1); this.applyArea(z.o, z.x, z.z, z.ab, z.dmg); } }
+    for (let i = this.zn.length - 1; i >= 0; i--) { const z = this.zn[i]; z.t -= dt; if (z.t <= 0) { this.zn.splice(i, 1); this.applyArea(z.o, z.x, z.z, z.ab, z.dmg);
+        if (z.isEcho) this.emit({ k: 'trg', x: r1(z.x), z: r1(z.z), r: z.r, c: z.ab.col }, z.x, z.z);
+        else if (z.ab.echo) this.zn.push({ id: this.nid++, team: z.team, o: z.o, x: z.x, z: z.z, r: z.r * 1.3, t: .9, dmg: z.dmg * z.ab.echo, ty: z.ty, ab: Object.assign({}, z.ab, { stun: 0, kb: 0, slow: null, echo: 0 }), isEcho: true }); } }
     // nexus fountains punish intruders
     for (const h of this.heroes) if (!h.dead && h.team !== 0 && hyp(h.x - FOUNT[0][0], h.z - FOUNT[0][1]) < FR - 2) this.dealDmg(null, h, 500 * dt, 't');
     for (const h of this.heroes) if (!h.dead && h.team !== 1 && hyp(h.x - FOUNT[1][0], h.z - FOUNT[1][1]) < FR - 2) this.dealDmg(null, h, 500 * dt, 't');
@@ -631,7 +636,8 @@ class Game {
     for (let i = this.q.length - 1; i >= 0; i--) if (this.q[i].t <= this.t) { const f = this.q.splice(i, 1)[0]; f.fn(); }
     for (let i = this.pj.length - 1; i >= 0; i--) {
       const p = this.pj[i]; if (p.wait > 0) { p.wait -= dt; if (p.wait > 0) continue; if (p.ab.beam) { p.beam = 1; p.life = .9; } }
-      if (p.beam) { const ex = p.x + p.dx * p.ab.rng, ez = p.z + p.dz * p.ab.rng; for (const e of this.foes(p.team)) { if (p.hit.has(e.id)) continue; const rad = e.kind ? (e.r || 2) : (e.rad || .8); if (distSeg(e.x, e.z, p.x, p.z, ex, ez) < p.w + rad + .6) { p.hit.add(e.id); this.hitEffects(p.o, e, p.ab, p.dmg, { ox: p.ox, oz: p.oz }); this.emit({ k: 'ph', x: r1(e.x), z: r1(e.z), c: p.col, big: 1 }, e.x, e.z); } } p.life -= dt; if (p.life <= 0) this.pj.splice(i, 1); continue; }
+      if (p.beam) { const ex = p.x + p.dx * p.ab.rng, ez = p.z + p.dz * p.ab.rng; for (const e of this.foes(p.team)) { if (p.hit.has(e.id)) continue; const rad = e.kind ? (e.r || 2) : (e.rad || .8); if (distSeg(e.x, e.z, p.x, p.z, ex, ez) < p.w + rad + .6) { p.hit.add(e.id); this.hitEffects(p.o, e, p.ab, p.dmg, { ox: p.ox, oz: p.oz }); this.emit({ k: 'ph', x: r1(e.x), z: r1(e.z), c: p.col, big: 1 }, e.x, e.z); } } if (!p.eb && p.ab.endBurst) { p.eb = 1; for (const e of this.foes(p.team)) if (!e.kind && !p.hit.has(e.id) && hyp(e.x - ex, e.z - ez) < p.ab.endBurst + (e.rad || .8)) this.hitEffects(p.o, e, Object.assign({}, p.ab, { slow: null }), p.dmg * .5, { ox: ex, oz: ez }); this.emit({ k: 'ph', x: r1(ex), z: r1(ez), c: p.col, big: 1, r: p.ab.endBurst }, ex, ez); }
+        p.life -= dt; if (p.life <= 0) this.pj.splice(i, 1); continue; }
       const st = Math.min(p.left, p.spd * dt), nx = p.x + p.dx * st, nz = p.z + p.dz * st; let hit = null, hitT = 1e9; const torn = !!p.ab.torn, thru = [];
       // Projectiles ignore walls and towers/nexus entirely. They stop on the first enemy (champion, minion, jungle monster) along their path.
       for (const e of this.foes(p.team)) {
@@ -645,10 +651,12 @@ class Game {
       p.x = nx; p.z = nz; p.left -= st;
       if (hit) {
         p.hit.add(hit.id);
-        if (p.ab.torn) { this.reveal(hit, p.team); hit.stun = Math.max(hit.stun || 0, this.t + 2); hit.air = this.t + 2; hit.path = []; hit.dash = null; this.emit({ k: 'twl', id: hit.id, x: r1(hit.x), z: r1(hit.z) }, hit.x, hit.z); this.pj.splice(i, 1); continue; }
+        if (p.ab.torn) { this.reveal(hit, p.team); hit.stun = Math.max(hit.stun || 0, this.t + 2); hit.air = this.t + 2; hit.path = []; hit.dash = null; this.emit({ k: 'twl', id: hit.id, x: r1(hit.x), z: r1(hit.z) }, hit.x, hit.z);
+          if (p.ab.aoe) { for (const e of this.foes(p.team)) if (!e.kind && e !== hit && hyp(e.x - hit.x, e.z - hit.z) < p.ab.aoe + (e.rad || .8)) { this.dealDmg(p.o, e, p.dmg * .5, 'm'); if (e.cls === 'h') e.stun = Math.max(e.stun || 0, this.t + .8); } this.emit({ k: 'ph', x: r1(hit.x), z: r1(hit.z), c: p.col, big: 1, r: p.ab.aoe }, hit.x, hit.z); }
+          this.pj.splice(i, 1); continue; }
         this.hitEffects(p.o, hit, p.ab, p.dmg, { ox: p.ox, oz: p.oz });
-        if (p.ab.splash) for (const e of this.foes(p.team)) if (!e.kind && e !== hit && hyp(e.x - hit.x, e.z - hit.z) < p.ab.splash + (e.rad || .8)) this.hitEffects(p.o, e, Object.assign({}, p.ab, { slow: null, stun: null, kb: 0 }), p.dmg * .65, { ox: hit.x, oz: hit.z });
-        this.emit({ k: 'ph', x: r1(hit.x), z: r1(hit.z), c: p.col, big: p.ab.splash ? 1 : 0 }, hit.x, hit.z);
+        if (p.ab.splash) for (const e of this.foes(p.team)) if (!e.kind && e !== hit && hyp(e.x - hit.x, e.z - hit.z) < p.ab.splash + (e.rad || .8)) this.hitEffects(p.o, e, Object.assign({}, p.ab, { slow: p.ab.splashSlow ? p.ab.slow : null, stun: null, kb: p.ab.splashKb ? p.ab.kb : 0 }), p.dmg * .65, { ox: hit.x, oz: hit.z });
+        this.emit({ k: 'ph', x: r1(hit.x), z: r1(hit.z), c: p.col, big: p.ab.splash ? 1 : 0, r: p.ab.splash || 0 }, hit.x, hit.z);
         if (!p.ab.pierce) { this.pj.splice(i, 1); continue; }
       }
       if (p.left <= .01) this.pj.splice(i, 1);
@@ -722,7 +730,7 @@ class Game {
     b.tg = tg ? tg.id : 0;
     if (tg && b.atkT <= 0) {
       b.atkT = 1.15; b.stk = Math.min(3, b.stk + 1); const dm = b.dmg * (tg.cls === 'h' ? 1 + .3 * (b.stk - 1) : tg.cls === 'm' ? (tg.kd === 2 ? .6 : 1.4) : 1) * (1 + this.t / 2400), tgt = tg;
-      this.emit({ k: 'tat', a: b.id, b: tg.id, x: r1(b.x), z: r1(b.z), tx: r1(tg.x), tz: r1(tg.z) }, b.x, b.z, b.team);
+      this.emit({ k: 'tat', a: b.id, b: tg.id, s: b.stk, tm: b.team, x: r1(b.x), z: r1(b.z), tx: r1(tg.x), tz: r1(tg.z) }, b.x, b.z, b.team);
       this.q.push({ t: this.t + hyp(tg.x - b.x, tg.z - b.z) / 40, fn: () => { if (tgt.hp > 0 && !tgt.dead && b.alive) this.dealDmg(b, tgt, dm, 'p'); } });
     }
   }
