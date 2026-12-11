@@ -257,7 +257,7 @@ class Game {
       const b = { id: this.nid++, kind: k, team, lane: ln, tier, x: p[0], z: p[1], alive: true, atkT: 0, tg: 0, stk: 0, ar: 45, mr: 45, respT: 0 };
       b.maxhp = b.hp = k === 'i' ? 2500 : tier === 0 ? 2800 : tier === 1 ? 3000 : tier === 2 ? 3200 : 2400; b.r = k === 'i' ? 3 : 2.6; this.blds.push(b);
     }
-    for (const team of [0, 1]) { const p = NEX[team]; this.blds.push({ id: this.nid++, kind: 'n', team, lane: 'nex', tier: 9, x: p[0], z: p[1], alive: true, hp: 4500, maxhp: 4500, ar: 40, mr: 40, r: 4.5 }); }
+    for (const team of [0, 1]) { const p = NEX[team]; this.blds.push({ id: this.nid++, kind: 'n', team, lane: 'nex', tier: 9, x: p[0], z: p[1], alive: true, hp: 14000, maxhp: 14000, ar: 95, mr: 95, r: 4.5 }); }
     for (const b of this.blds) { b.range = 16; b.dmg = b.kind === 't' ? 125 : 0; }
     for (let i = 0; i < CAMPS.length; i++) { const [kind, x, z] = CAMPS[i]; this.camps.push({ kind, x, z, mons: [], respT: CAMP_FIRST[kind], id: i }); }
     for (const p of this.players.values()) { this.heroes.push(p.hero); if (p.hero && p.hero.id >= this.nid) this.nid = p.hero.id + 1; }   // FIX: never hand out an id a returning human hero already owns
@@ -336,9 +336,10 @@ class Game {
     if (tgt.kind && !this.targetable(tgt)) return 0;
     if (src && src.cls === 'h' && tgt.cls) this.reveal(tgt, src.team);                       // the target is shown to the attacker
     if (src && src.cls === 'h' && tgt.team != null) this.reveal(src, tgt.team);              // the attacker is shown to whoever it hit
-    if (tgt.kind === 'i' || tgt.kind === 't' || tgt.kind === 'n') { if (src && src.cls === 'h') { /* ok */ } }
+    if (tgt.kind === 'i' || tgt.kind === 't' || tgt.kind === 'n') { tgt.lastHit = this.t; }
     let res = ty === 'm' ? (tgt.mr || 0) : ty === 'p' ? (tgt.ar || 0) : 0;
     if (ty === 'm' && src && src.mpen) res *= 1 - src.mpen;
+    if (tgt.kind === 'n' && this.blds.some(q => q.team === tgt.team && q.kind === 'i' && q.alive)) amt *= .65;   // nexus aegis: any standing inhibitor shields the nexus
     amt *= 100 / (100 + Math.max(0, res)); if (src && src.dmgMul) amt *= src.dmgMul;
     if (tgt.cls === 'h') {
       if (tgt.sh[0] > 0 && tgt.sh[1] > this.t) { const a = Math.min(tgt.sh[0], amt); tgt.sh[0] -= a; amt -= a; }
@@ -515,6 +516,7 @@ class Game {
     if (t >= this.nextWave) { this.nextWave += 30; this.spawnWave(); }
     for (let i = this.spawnQ.length - 1; i >= 0; i--) if (this.spawnQ[i].t <= t) { const s = this.spawnQ.splice(i, 1)[0]; this.mkMinion(s.team, s.ln, s.kd); }
     for (const c of this.camps) if (!c.mons.length) { c.respT -= dt; if (c.respT <= 0) this.spawnCamp(c); }
+    for (const b of this.blds) if (b.kind === 'n' && b.alive && b.hp < b.maxhp && this.t - (b.lastHit || -99) > 8) b.hp = Math.min(b.maxhp, b.hp + 60 * dt);   // nexus slowly mends if left alone: pushes must be committed
     for (const b of this.blds) if (b.kind === 'i' && !b.alive) { b.respT -= dt; if (b.respT <= 0) { b.alive = true; b.hp = b.maxhp; } }
     // heroes
     for (const h of this.heroes) this.tickHero(h, dt);
