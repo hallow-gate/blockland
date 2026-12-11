@@ -52,7 +52,7 @@ const SPELLS = [
   { n: 'Gust', ic: '💨', k: 'line', cd: 7, mp: 36, rng: 20, w: 1.8, spd: 38, dmg: [18, 4], ap: .2, ty: 'm', kb: 9, splash: 3.2, splashKb: 1, col: 0xd8f8ff, d: 'Blast of wind that shoves foes back.', lv: 1 },
   { n: 'Meteor', ic: '☄️', k: 'circle', cd: 40, mp: 110, rng: 40, r: 8, delay: 1.6, echo: .4, dmg: [190, 35], ap: .9, ty: 'm', kb: 7, stun: .5, col: 0xff8a2a, d: 'Huge impact. Damages and knocks back. Unlocks at level 3.', lv: 3 },
   { n: 'Tornado', ic: '🌪️', k: 'line', torn: 1, aoe: 4.5, cd: 14, mp: 70, rng: 22, w: 1.7, spd: 12, dmg: [40, 8], ap: .4, ty: 'm', col: 0xcfe8ef, d: 'Rolls through walls, towers and minions (damaging minions). Stops on the first enemy champion: lifts, stuns and twirls it for 2s (no damage). Unlocks at level 2.', lv: 2 },
-  { n: 'Black Hole', ic: '🕳️', k: 'bh', cd: 120, mp: 150, rng: 36, r: 11, core: 2.8, life: 5, dEdge: [10, .8], dCore: [16, 1.2], ap: .15, col: 0x9a5aff, d: 'Flat gravity well. Drags foes in: ~50 dmg at the rim, ~80 at the core over 5s. Unlocks at level 6.', lv: 6 },
+  { n: 'Black Hole', ic: '🕳️', k: 'bh', cd: 120, mp: 150, rng: 36, r: 11, core: 2.8, life: 5, dEdge: [26, 2.2], dCore: [46, 3.4], ap: .35, pctE: .012, pctC: .028, col: 0x9a5aff, d: 'Flat gravity well. Drags foes in: Nothing escapes except by dashing or blinking out. Heavy damage, worst in the core (plus a % of max HP). Unlocks at level 6.', lv: 6 },
 ];
 for (const c of CH) c.sk = SPELLS;
 const FXK = ['burn', 'chill', 'vamp', 'lvamp', 'thorns', 'ward', 'surge', 'exec', 'combo', 'mref'];
@@ -104,7 +104,7 @@ const BLD_BLUE = [   // [kind, lane, tier, x, z]  tier 0 = outer … 2 = inhibit
   ['t', 'mid', 0, -30, 30], ['t', 'mid', 1, -58, 58], ['t', 'mid', 2, -84, 84], ['i', 'mid', 3, -100, 100],
   ['t', 'top', 0, -125, -52], ['t', 'top', 1, -125, 10], ['t', 'top', 2, -125, 62], ['i', 'top', 3, -125, 92],
   ['t', 'bot', 0, 52, 125], ['t', 'bot', 1, -10, 125], ['t', 'bot', 2, -62, 125], ['i', 'bot', 3, -92, 125],
-  ['t', 'nex', 0, -104, 118], ['t', 'nex', 1, -118, 104],
+  ['t', 'nex', 0, -99, 117], ['t', 'nex', 1, -117, 99],
 ];
 const CAMP_BASE = [['blue', -78, 18], ['gromp', -102, -8], ['wolves', -66, -22]];
 const CAMP_MIR = { blue: 'red', gromp: 'krugs', wolves: 'raptors' };
@@ -450,7 +450,7 @@ class Game {
       }
       case 'bh': {
         const R = Math.min(dl, ab.rng); const x = h.x + dx * R, z = h.z + dz * R; fx.ax = r1(x); fx.az = r1(z); fx.r = ab.r;
-        this.bhs.push({ id: this.nid++, team: h.team, o: h, x, z, r: ab.r, core: ab.core, t0: this.t, until: this.t + ab.life + 1.2, life: ab.life, eD: ab.dEdge[0] + ab.dEdge[1] * L + ab.ap * h.ap, cD: ab.dCore[0] + ab.dCore[1] * L + ab.ap * h.ap, acc: 0 }); break;
+        this.bhs.push({ id: this.nid++, team: h.team, o: h, x, z, r: ab.r, core: ab.core, t0: this.t, until: this.t + ab.life + 1.2, life: ab.life, eD: ab.dEdge[0] + ab.dEdge[1] * L + ab.ap * h.ap, cD: ab.dCore[0] + ab.dCore[1] * L + ab.ap * h.ap, pE: ab.pctE, pC: ab.pctC, acc: 0 }); break;
       }
       case 'flash': {
         let d = 0; while (d < ab.dist && !blockedAt(h.x + dx * (d + .6), h.z + dz * (d + .6))) d += .6; fx.fx = r1(h.x); fx.fz = r1(h.z); h.x += dx * d; h.z += dz * d; h.path = []; h.chase = 0; fx.ax = r1(h.x); fx.az = r1(h.z);
@@ -673,8 +673,8 @@ class Game {
       const b = this.bhs[i]; if (t > b.until) { this.bhs.splice(i, 1); continue; } if (t > b.t0 + b.life) continue;
       b.acc += dt;
       for (const e of this.foes(b.team)) { if (e.kind) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d > b.r + (e.rad || .8) * .5) continue;
-        if (e.dash) continue; const pull = (e.cls === 'h' ? 2.6 : 3.6) * (.5 + .9 * (1 - d / b.r)) * dt; if (d > .6) stepMove(e, (b.x - e.x) / d, (b.z - e.z) / d, Math.min(pull, d)); }
-      if (b.acc >= .5) { b.acc -= .5; for (const e of this.foes(b.team)) { if (e.kind) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d > b.r) continue; const dps = d < b.core ? b.cD : b.eD; this.dealDmg(b.o, e, dps * .5, 'm'); } }
+        if (e.dash) continue; const pull = 12.5 * (.9 + .6 * (1 - d / b.r)) * dt; if (d > .6) stepMove(e, (b.x - e.x) / d, (b.z - e.z) / d, Math.min(pull, d)); }
+      if (b.acc >= .5) { b.acc -= .5; for (const e of this.foes(b.team)) { if (e.kind) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d > b.r) continue; const dps = (d < b.core ? b.cD : b.eD) + (e.cls === 'h' ? (e.maxhp || 0) * (d < b.core ? b.pC : b.pE) : 0); this.dealDmg(b.o, e, dps * .5, 'm'); } }
     }
     for (const u of this.allUnits()) if (u.bn) {
       if (u.bn[1] <= t || u.hp <= 0) { u.bn = null; continue; } u.bn[3] += dt;
