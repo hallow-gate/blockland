@@ -588,7 +588,7 @@ function bolt(x1,y1,z1,x2,y2,z2,col,spd=22,size=.3,trail=true){const m=mesh(G.sp
 function updFx(dt){for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;const p=Math.min(1,f.t/f.life);f.upd(p);if(p>=1){fxG.remove(f.m);if(f.m.material&&f.m.material.dispose&&!f.m.material.userData.shared)f.m.material.dispose();fx.splice(i,1)}}if(fx.length>(MOB?220:400)){for(let i=0;i<80;i++){const f=fx.shift();fxG.remove(f.m)}}}
 // ---------- screen helpers ----------
 function toScr(x,y,z){tmpV.set(x,y,z).project(cam);return[(tmpV.x*.5+.5)*innerWidth,(-tmpV.y*.5+.5)*innerHeight,tmpV.z<1]}
-function floatTxt(x,z,t,col='#fff',size=18,y=2.8){const [sx,sy,ok]=toScr(x+(Math.random()-.5)*1.2,y,z);if(!ok||sx<-50||sx>innerWidth+50)return;const d=document.createElement('div');d.className='fl';d.textContent=t;d.style.cssText+=`left:${sx}px;top:${sy}px;color:${col};font-size:${size}px`;document.body.appendChild(d);setTimeout(()=>d.remove(),1000)}
+function floatTxt(x,z,t,col='#fff',size=18,y=2.8){const [sx,sy,ok]=toScr(x+(Math.random()-.5)*1.2,y+GY(x,z),z);if(!ok||sx<-50||sx>innerWidth+50)return;const d=document.createElement('div');d.className='fl';d.textContent=t;d.style.cssText+=`left:${sx}px;top:${sy}px;color:${col};font-size:${size}px`;document.body.appendChild(d);setTimeout(()=>d.remove(),1000)}
 function hint(t){const h=$('hint');h.textContent=t;h.style.opacity=1;clearTimeout(hint.t);hint.t=setTimeout(()=>h.style.opacity=0,2200)}
 function shake(a){shk=Math.max(shk,Math.min(a,.45)*.3)}let shk=0;
 // ---------- announcer ----------
@@ -918,7 +918,7 @@ const nmEls={};
 function updNames(){
   for(const id in ent.h){const e=ent.h[id];let el=nmEls[id];if(e.hidden||e.dead||e.x===null){if(el)el.style.display='none';continue}
     if(!el){el=document.createElement('div');el.className='nm';document.body.appendChild(el);nmEls[id]=el}
-    const[sx,sy,ok]=toScr(e.x,4.9,e.z);if(!ok){el.style.display='none';continue}
+    const[sx,sy,ok]=toScr(e.x,4.9+GY(e.x,e.z),e.z);if(!ok){el.style.display='none';continue}
     let n=(nameLookup(+id)||'')+' ['+e.lv+']';el.textContent=n;el.style.display=$('hud').style.display==='block'?'block':'none';el.style.left=sx+'px';el.style.top=sy+'px';el.style.color=e.team===myTeam?'#9fd6ff':'#ffb0a0'}
 }
 function nameLookup(id){if(!ro)return '';const r=ro.rows.find(x=>x[0]===id);return r?r[1]:''}
@@ -1682,6 +1682,8 @@ function riverQ(x,z){const t0=(x+z)/SQ2,CL=T2.CL,i0=Math.max(0,Math.floor((t0+22
 function HF(x,z){if(!T2.ok)return 0;const N=T2.N,S=T2.S,fx=(x-T2.x0)/S*(N-1),fz=(z-T2.x0)/S*(N-1);if(fx<0||fz<0||fx>=N-1||fz>=N-1)return 0;const i=fx|0,j=fz|0,u=fx-i,v=fz-j,H=T2.H,k=j*N+i;
   return H[k]*(1-u)*(1-v)+H[k+1]*u*(1-v)+H[k+N]*(1-u)*v+H[k+N+1]*u*v}
 window.HF=HF;
+const WADE=-3.9;   // ford level = the stair / ramp floor; the deep bed (-5.6) lies under the water, units and effects ride at the ford level
+function GY(x,z){return Math.max(HF(x,z),WADE)}
 function biomeAt(x,z){const p=(x-z)/SQ2-dRiv((x+z)/SQ2);return Math.tanh(p/9)}   // -1 radiant .. +1 dire
 function liftInst(im,dy){const m=new THREE.Matrix4(),e=m.elements;for(let i=0;i<im.count;i++){im.getMatrixAt(i,m);e[13]+=HF(e[12],e[14])+(dy||0);im.setMatrixAt(i,m)}im.instanceMatrix.needsUpdate=true;return im}
 const RAMPT=[[0,11],[33,7.5],[-33,7.5],[99,7.5],[-99,7.5],[128,7.5],[-128,7.5],[158,13],[-158,13]];
@@ -1796,7 +1798,10 @@ function terrain2(){const _t0=performance.now();
       if(isTree||(!cliff&&o.userData.rock)||(!o.userData.rock&&!o.userData.lily&&(g===G.sph||g===G.cone||g===G.cyl)&&o.count!==46&&o.count!==34))rem.push(o)}}
   rem.forEach(o=>{world.remove(o)});
   // re-seat everything that remains on the new ground
-  for(const o of world.children){if(o.userData&&(o.userData.t2||o.userData.lily))continue;
+  // NOTE: entG (units) and fxG (spells / effects) are containers at the world origin whose children are lifted one by one (entLift / lfBefore).
+  // They must stay at y=0: lifting the container onto HF(0,0) (the river bed, -3.9) sank every unit and effect by 3.9.
+  entG.position.y=0;fxG.position.y=0;
+  for(const o of world.children){if(o===entG||o===fxG)continue;if(o.userData&&(o.userData.t2||o.userData.lily))continue;
     if(o.isInstancedMesh){if(o.userData.cliff)liftInst(o)}
     else if(o.isMesh&&(o.geometry.type==='SphereGeometry'&&o.scale.x>300))continue;
     else if(o!==fogMesh)o.position.y+=HF(o.position.x,o.position.z)}
@@ -1877,7 +1882,7 @@ function perfAdapt(){const now=performance.now();if(!T2.pt){T2.pt=now;T2.pf=0;T2
   if(T2.stage===0){T2.stage=1;if(fps<26){try{R.setPixelRatio(1);resize()}catch(e){}}}
   else if(T2.stage===1){T2.stage=2;if(fps<24){world.children.forEach(o=>{if(o.isInstancedMesh&&o.userData.t2&&!o.userData.rock)o.count=Math.max(1,(o.count*(o.userData.lily?.6:.5))|0)})}}}
 function entLift(){if(typeof T2==='undefined'||!T2.ok)return;perfAdapt();
-  if(window.__LW)for(const w of window.__LW){const o=w.userData.o;if(!o)continue;const a=(o.isGroup&&o.position.x===0&&o.position.z===0&&o.children[0])?o.children[0].position:o.position;w.position.y=0;lfHook(w)}for(const k of['h','m','j','p']){const o=ent[k];if(!o)continue;for(const id in o){const e=o[id];if(e&&e.g&&typeof e.x==='number'&&typeof e.z==='number')e.g.position.y+=HF(e.x,e.z)}}
+  if(window.__LW)for(const w of window.__LW){const o=w.userData.o;if(!o)continue;const a=(o.isGroup&&o.position.x===0&&o.position.z===0&&o.children[0])?o.children[0].position:o.position;w.position.y=0;lfHook(w)}for(const k of['h','m','j','p']){const o=ent[k];if(!o)continue;for(const id in o){const e=o[id];if(e&&e.g&&typeof e.x==='number'&&typeof e.z==='number')e.g.position.y+=GY(e.x,e.z)}}
   const cy=Math.max(HF(camX,camZ)*.8,-.5);T2.camY=(T2.camY===undefined?cy:T2.camY+(cy-T2.camY)*.12);cam.position.y+=T2.camY;cam.lookAt(cam.position.x,T2.camY,cam.position.z-23);if(window.__camHook)window.__camHook(cam);if(window.__dbgcam)window.__dbgcam(cam)}
 function heroAnim(dt){entLift();monAnim(dt);for(const id in ent.h){const e=ent.h[id];if(e.x===null||e.hidden)continue;const H=e.g.userData.hr;if(!H)continue;
   const mv=e.mv||0,rc=!!(e.fl&2)&&!e.dead;
@@ -5938,9 +5943,9 @@ const __syV12=say;say=function(t,p){const n=performance.now();if(n-(say.l||0)<60
 function lfBefore(){const e=this.matrixWorld.elements;this.userData.y0=e[13];let y=0;try{y=lfY(this,e)}catch(_){}e[13]+=y}
 function lfAfter(){this.matrixWorld.elements[13]=this.userData.y0}
 function lfY(o,e){if(typeof T2==='undefined'||!T2.ok)return 0;const x=e[12],z=e[14],c0=Math.hypot(e[0],e[1],e[2]),c1=Math.hypot(e[4],e[5],e[6]),c2=Math.hypot(e[8],e[9],e[10]);
-  const flat=(c2>0&&Math.abs(e[9])/c2>.85)||(c1>0&&c1<c0*.3&&Math.abs(e[5])/c1>.85);let y=HF(x,z);
+  const flat=(c2>0&&Math.abs(e[9])/c2>.85)||(c1>0&&c1<c0*.3&&Math.abs(e[5])/c1>.85);let y=GY(x,z);
   if(flat&&c0>1.2){const r=Math.min(c0,16);for(let i=0;i<8;i++){const a=i*.7854;y=Math.max(y,HF(x+Math.cos(a)*r*.95,z+Math.sin(a)*r*.95));if(i<4)y=Math.max(y,HF(x+Math.cos(a*2)*r*.5,z+Math.sin(a*2)*r*.5))}}
-  return Math.max(y,.0)+.1}   // never below the river surface (water is drawn after opaque effects and would hide them)
+  return Math.max(y,(x===0&&z===0)?0:-3.2)+.1}   // never below the river surface (water is drawn after opaque effects and would hide them); meshes at the exact origin carry absolute geometry (aim ribbons)
 function lfHook(w){w.traverse(o=>{if(o.userData.lf)return;if(o.isMesh||o.isPoints||o.isLine||o.isSprite){o.userData.lf=1;o.onBeforeRender=lfBefore;o.onAfterRender=lfAfter}})}
 
 
