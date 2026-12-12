@@ -242,41 +242,6 @@ function inNestWall(x, z) { for (const c of NESTS) { const [d, a] = nestPolar(c,
     for (const [px, pz] of [[cx, cz], neg([cx, cz])]) BUSHES.push([Math.round(px * 10) / 10, Math.round(pz * 10) / 10, r, ty]);
   }
 })();
-// ---- lane brushes: gank positions on both sides of every lane (type 0 = bush). Seeds are walked along the first half of the mid and top lanes and mirrored with the same
-//   four symmetries as the rest of the map, so both teams and both sides get identical brushes. They sit on the lane edge, never on turrets, the river or inside the rock wall.
-(function laneBrush() {
-  const RB = 3.2, OFF = 5.4, STEP = 19, tf = [p => p, neg, ref2, p => neg(ref2(p))];
-  const blds = []; for (const b of BLD_BLUE) { blds.push([b[3], b[4]], neg([b[3], b[4]])); }
-  const ok = (x, z) => {
-    if (Math.abs(x) > 138 || Math.abs(z) > 138 || riverGap(x, z) < 16) return false;
-    for (const n of NEX) if (hyp(x - n[0], z - n[1]) < 42) return false;
-    for (const b of blds) if (hyp(x - b[0], z - b[1]) < 14) return false;
-    for (const q of ROCKS) if (hyp(x - q[0], z - q[1]) < RB + q[2] * .5) return false;
-    for (const b of BUSHES) if (hyp(x - b[0], z - b[1]) < b[2] + RB + 1.5) return false;
-    for (const c of CAMPS) if (hyp(x - c[1], z - c[2]) < RB + 9) return false;
-    return true;
-  };
-  const seeds = [];
-  for (const ln of ['mid', 'top']) {
-    const poly = LANES[ln]; let total = 0; for (let i = 0; i < poly.length - 1; i++) total += hyp(poly[i + 1][0] - poly[i][0], poly[i + 1][1] - poly[i][1]);
-    let acc = 0, next = STEP * .8, side = ln === 'mid' ? 1 : -1;
-    for (let i = 0; i < poly.length - 1 && next <= total / 2; i++) {
-      const [ax, az] = poly[i], [bx, bz] = poly[i + 1], L = hyp(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L;
-      for (; next <= acc + L && next <= total / 2; next += STEP) {
-        let done = false;
-        for (const sd of [side, -side]) { for (const sh of [0, 6, -6, 12, -12]) {
-          const u = next - acc + sh; if (u < 0 || u > L) continue;
-          const x = ax + dx * u - dz * OFF * sd, z = az + dz * u + dx * OFF * sd;
-          if (ok(x, z)) { seeds.push([x, z]); done = true; break; } } if (done) break; }
-        side = -side;
-      }
-      acc += L;
-    }
-  }
-  let n = 0;
-  for (const [x, z] of seeds) for (const f of tf) { const q = f([x, z]); if (BUSHES.some(b => hyp(q[0] - b[0], q[1] - b[1]) < 3)) continue; BUSHES.push([Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, RB]); n++; }
-  console.log('lane brushes:', n);
-})();
 (function buildChasm() {
   for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const k = j * GN + i; if (grid[k]) continue; const x = i * CS - GO + 1, z = j * CS - GO + 1; { const g = riverGap(x, z); if (g < CLIFF_OUT + CLIFF_PAD && g > -.2 * RG_HW - CLIFF_PAD && !inRamp(x, z) && !inBay(x, z)) grid[k] = 2; }
     if (!grid[k] && (inNestWall(x, z) || inNestWall(x + 1, z) || inNestWall(x - 1, z) || inNestWall(x, z + 1) || inNestWall(x, z - 1))) grid[k] = 2; }
@@ -415,6 +380,8 @@ class Game {
     if (e && e.rev && e.rev[team] > this.t) return true;                      // revealed by a spell / attack that just connected
     // 1) line of sight: cliff walls block it completely, so a unit standing behind a wall is hidden (only touching distance is exempt)
     let ok = false; for (const s of this.vs[team]) { const d2 = (s[0] - x) ** 2 + (s[1] - z) ** 2; if (d2 < s[2] * s[2] && (!e || d2 < 2.25 || lineClear(s[0], s[1], x, z))) { ok = true; break; } }
+    // short grace: a unit that was visible a moment ago stays visible for 0.35 s when it only just slipped out of range / line of sight, so units don't flicker in and out at the edge of vision (cover still hides at once)
+    if (e) { if (ok) (e.vg || (e.vg = [0, 0]))[team] = this.t + .35; else if (e.vg && e.vg[team] > this.t) ok = true; }
     if (!ok) return false;
     // 2) cover: anyone standing inside a bush / tree / grove is invisible to the enemy until a hit reveals them,
     //    unless an enemy unit stands in the very same cover (then both sides see each other)
