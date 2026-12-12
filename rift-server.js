@@ -138,7 +138,8 @@ const BUSH_HALF = [[-55, -30, 5], [-92, 45, 6], [-30, 10, 4.5], [-14, -14, 4]];
 const GN = 150, CS = 2, GO = 150, grid = new Uint8Array(GN * GN);
 const cellOf = v => Math.floor((v + GO) / CS);
 const blockedCell = (i, j) => i < 0 || j < 0 || i >= GN || j >= GN || grid[j * GN + i] > 0;
-const blockedAt = (x, z) => blockedCell(cellOf(x), cellOf(z));
+// chasm cells (2) are re-tested at the exact point, so the walkable stairs end exactly where the drawn stairs end (no invisible walls, no walking off a visible drop)
+const blockedAt = (x, z) => { const i = cellOf(x), j = cellOf(z); if (!blockedCell(i, j)) return false; if (grid[j * GN + i] === 2 && (inRamp(x, z) || inBay(x, z) || riverGap(x, z) >= 2.4)) return false; return true; };
 function distSeg(px, pz, ax, az, bx, bz) { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz; let t = l2 ? ((px - ax) * vx + (pz - az) * vz) / l2 : 0; t = clamp(t, 0, 1); return hyp(px - ax - vx * t, pz - az - vz * t); }
 function distPoly(px, pz, poly) { let d = 1e9; for (let i = 0; i < poly.length - 1; i++) d = Math.min(d, distSeg(px, pz, poly[i][0], poly[i][1], poly[i + 1][0], poly[i + 1][1])); return d; }
 // river model (mirrors the client's centerline) – used to keep lane-side rocks out of the water and to place bank hideouts
@@ -197,8 +198,8 @@ const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (con
 })();
 // ---- river-bank stone hideouts: mirrored on both sides of the river and both halves of the map ----
 (function riverStones() {
-  const mk = [p => p, neg], spots = [[50, -1, 6.2], [78, -1, 6.4], [128, 1, 6], [128, -1, 6]];
-  for (const [t, side, r] of spots) {
+  const mk = [p => p, neg], spots = [[50, -1, 6.2], [78, -1, 6.4], [113, 1, 6], [113, -1, 6], [19, 1, 5.5], [19, -1, 5.5], [139, 1, 3.6], [139, -1, 3.6], [165, 1, 3.4], [165, -1, 3.4], [23.5, 1, 2.4, 0], [23.5, -1, 2.4, 0], [136, 1, 2.2, 0], [136, -1, 2.2, 0]];   // [t, side, radius, type] type 2 = stone grove, 0 = reeds / bush
+  for (const [t, side, r, ty = 2] of spots) {
     const d = dRiv(t), off = hwRiv(t) + r + 3.2, cx = (t + d) / SQ2 + side * off / SQ2, cz = (t - d) / SQ2 - side * off / SQ2, imgs = mk.map(f => f([cx, cz])); let bad = false;
     for (const [px, pz] of imgs) {
       if (hyp(px - NEX[0][0], pz - NEX[0][1]) < 40 || hyp(px - NEX[1][0], pz - NEX[1][1]) < 40 || Math.abs(px) > 138 || Math.abs(pz) > 138) bad = true;
@@ -206,12 +207,12 @@ const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (con
       for (const c of CAMPS) if (hyp(px - c[1], pz - c[2]) < r + 8) bad = true;
     }
     if (bad) { console.log('river stones skipped', t, side); continue; }
-    for (const [px, pz] of imgs) BUSHES.push([Math.round(px), Math.round(pz), r, 2]);
+    for (const [px, pz] of imgs) BUSHES.push([Math.round(px), Math.round(pz), r, ty]);
   }
 })();
 // ---- river chasm: the river sits in a gorge. You cannot walk into it except over ramps (lane crossings, objective pits, a few wide jungle slopes); Wind Blink can leap it ----
-const RAMP_T = [[0, 16], [33, 10], [-33, 10], [99, 10], [-99, 10], [158, 22], [-158, 22]];   // wide slopes sit BESIDE the objective pits (t=±63.6), never through them
-const inRamp = (x, z) => { const t = (x + z) / SQ2; for (const [c, w] of RAMP_T) if (Math.abs(t - c) < w - 1.5) return true; for (const poly of Object.values(LANES)) if (distPoly(x, z, poly) < LANE_W / 2 + 2.5) return true; return false; };   // kept a little INSIDE the drawn slope so you never walk onto a visible drop
+const RAMP_T = [[0, 11], [33, 7.5], [-33, 7.5], [99, 7.5], [-99, 7.5], [128, 7.5], [-128, 7.5], [158, 13], [-158, 13]];   // wide slopes sit BESIDE the objective pits (t=±63.6), never through them
+const inRamp = (x, z) => { const t = (x + z) / SQ2; for (const [c, w] of RAMP_T) if (Math.abs(t - c) < w - .8) return true; for (const poly of Object.values(LANES)) if (distPoly(x, z, poly) < LANE_W / 2 + 1.5) return true; return false; };   // kept a little INSIDE the drawn slope so you never walk onto a visible drop
 const BAYS = () => CAMPS.filter(c => c[0] === 'dragon' || c[0] === 'drovalt');
 // gentle shore beside each nest: the opening of the arc slopes down to shallow water (a dead-end beach, NOT a crossing)
 function inBay(x, z) { for (const c of BAYS()) { const d = hyp(x - c[1], z - c[2]); if (d > 14.5) continue; const p = (c[1] - c[2]) / SQ2, t = (c[1] + c[2]) / SQ2, s = Math.sign(dRiv(t) - p) || 1; let a = Math.atan2(c[2] - c[2] + (z - c[2]), x - c[1]) - Math.atan2(-s, s); a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a > .8) continue;
