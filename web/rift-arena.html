@@ -525,11 +525,11 @@ function buildWorld(blds){
   for(const b of MAP.bushes){if(b[3])continue;const g=new THREE.Group();for(let i=0;i<11;i++){const a=i*2.4,rr2=b[2]*(.2+.7*((i*37%10)/10));g.add(mesh(G.sph,MB(i%2?0x2f9a3a:0x45b850,{transparent:true,opacity:.93}),b[2]*.42,b[2]*.34,b[2]*.42,Math.cos(a)*rr2,b[2]*.3,Math.sin(a)*rr2))}
     for(let i=0;i<5;i++){const a=i*1.3;g.add(mesh(G.sph,MBB([0xff8ac8,0xffe45a,0xffffff][i%3]),.18,.18,.18,Math.cos(a)*b[2]*.5,b[2]*.55,Math.sin(a)*b[2]*.5))}g.position.set(b[0],0,b[1]);world.add(g)}
   // jungle camps: ritual circles with standing stones
-  for(const c of MAP.camps){const big=c[0]==='drovalt'||c[0]==='dragon',col=c[0]==='drovalt'?0x9a4aff:c[0]==='dragon'?0xff7a2a:c[0]==='blue'?0x3a8cff:c[0]==='red'?0xff4a3a:0xd8c070,R0=big?10:5.5;
-    const m=mesh(G.disc,MBB(col,{transparent:true,opacity:.26}),R0,R0,1);m.rotation.x=-Math.PI/2;m.position.set(c[1],.17,c[2]);world.add(m);
-    const rr2=mesh(G.ring,MBB(col,{transparent:true,opacity:.65,side:THREE.DoubleSide}),R0,R0,1);rr2.rotation.x=-Math.PI/2;rr2.position.set(c[1],.19,c[2]);world.add(rr2);
-    const n=big?12:6;for(let i=0;i<n;i++){const a=i/n*6.283,px=c[1]+Math.cos(a)*(R0+1.2),pz=c[2]+Math.sin(a)*(R0+1.2),h=big?3.2+rnd()*2:1.4+rnd()*.8;world.add(mesh(G.box,MB(0x7a7e86),big?1.1:.7,h,big?1.1:.7,px,h/2,pz),mesh(G.oct,MBB(col),.22,.3,.22,px,h+.4,pz))}
-    if(big){const pit=mesh(G.cyl,MB(0x2a2630),R0+1,.3,R0+1,c[1],.15,c[2]);world.add(pit)}}
+  for(const c of MAP.camps){const big=c[0]==='drovalt'||c[0]==='dragon',col=c[0]==='drovalt'?0x9a4aff:c[0]==='dragon'?0xff7a2a:c[0]==='blue'?0x3a8cff:c[0]==='red'?0xff4a3a:0xd8c070,R0=big?10:5.5,RS=big?.001:R0;
+    const m=mesh(G.disc,MBB(col,{transparent:true,opacity:.26}),RS,RS,1);m.rotation.x=-Math.PI/2;m.position.set(c[1],.17,c[2]);world.add(m);
+    const rr2=mesh(G.ring,MBB(col,{transparent:true,opacity:.65,side:THREE.DoubleSide}),RS,RS,1);rr2.rotation.x=-Math.PI/2;rr2.position.set(c[1],.19,c[2]);world.add(rr2);
+    const n=big?12:6;for(let i=0;i<n;i++){const a=i/n*6.283;if(big&&nestArc(c[1],c[2],c[1]+Math.cos(a),c[2]+Math.sin(a))<.5)continue;const px=c[1]+Math.cos(a)*(R0+1.2),pz=c[2]+Math.sin(a)*(R0+1.2),h=big?3.2+rnd()*2:1.4+rnd()*.8;world.add(mesh(G.box,MB(0x7a7e86),big?1.1:.7,h,big?1.1:.7,px,h/2,pz),mesh(G.oct,MBB(col),.22,.3,.22,px,h+.4,pz))}
+    }
   // buildings
   bldObjs={};bldInfo=blds.map(b=>({id:b[0],kind:b[1],team:b[2],lane:b[3],tier:b[4],x:b[5],z:b[6],max:b[7],r:b[8],hp:b[7],alive:true}));
   for(const b of bldInfo){const g=new THREE.Group(),c=TEAMC[b.team],st=b.team?0x6a4a44:0x56627a;
@@ -603,8 +603,8 @@ function onEv(e){
       if(a==='welcome')announce('Welcome to Rift Arena','Slay the enemy Nexus','','Welcome to Rift Arena');
       else if(a==='start')announce('The battle begins','Minions spawn soon','blue','Let the battle begin');
       else if(a==='minions')announce('Minions have spawned','','','Minions have spawned');
-      else if(a==='dragon'){const mine=e.w===myTeam;announce(mine?'Dragon slain':'Enemy slew the Dragon','Stack '+e.n,mine?'blue':'red',mine?'Your team has slain the dragon':'The enemy team has slain the dragon');burst3(45,45,0xff7a2a)}
-      else if(a==='drovalt'){const mine=e.w===myTeam;announce(mine?'Drovalt Dragon slain':'Enemy slew the Drovalt Dragon',mine?'It flies to your base and will flap its wings 3 times':'It flies to their base - 3 magic waves are coming',mine?'blue':'red',mine?'Your team has slain the Drovalt Dragon':'The enemy team has slain the Drovalt Dragon',1);burst3(-45,-45,0xa040ff)}
+      else if(a==='dragon'){const mine=e.w===myTeam;announce(mine?'Dragon slain':'Enemy slew the Dragon','Stack '+e.n,mine?'blue':'red',mine?'Your team has slain the dragon':'The enemy team has slain the dragon');burst3(49.3,40.7,0xff7a2a)}
+      else if(a==='drovalt'){const mine=e.w===myTeam;announce(mine?'Drovalt Dragon slain':'Enemy slew the Drovalt Dragon',mine?'It flies to your base and will flap its wings 3 times':'It flies to their base - 3 magic waves are coming',mine?'blue':'red',mine?'Your team has slain the Drovalt Dragon':'The enemy team has slain the Drovalt Dragon',1);burst3(-49.3,-40.7,0xa040ff)}
       else if(a==='ace'){const mine=e.w===myTeam;announce(mine?'ACE':'Your team was aced',mine?'Enemy team slain':'','red'.repeat(mine?0:1)||'blue',mine?'Ace':'Your team has been aced',1)}
       else if(a==='end'){const win=e.w===myTeam;announce(win?'VICTORY':'DEFEAT','',win?'blue':'red',win?'Victory':'Defeat',1)}
       break}
@@ -1684,8 +1684,14 @@ function HF(x,z){if(!T2.ok)return 0;const N=T2.N,S=T2.S,fx=(x-T2.x0)/S*(N-1),fz=
 window.HF=HF;
 function biomeAt(x,z){const p=(x-z)/SQ2-dRiv((x+z)/SQ2);return Math.tanh(p/9)}   // -1 radiant .. +1 dire
 function liftInst(im,dy){const m=new THREE.Matrix4(),e=m.elements;for(let i=0;i<im.count;i++){im.getMatrixAt(i,m);e[13]+=HF(e[12],e[14])+(dy||0);im.setMatrixAt(i,m)}im.instanceMatrix.needsUpdate=true;return im}
-const RAMPT=[[0,16],[32,7],[-32,7],[63.6,14],[-63.6,14],[100,8],[-100,8],[158,22],[-158,22]];
-function rampW(x,z,dl){const t=(x+z)/SQ2;let w=1-sstep(10,15,dl);for(const[c,h]of RAMPT)w=Math.max(w,1-sstep(h-3,h+2,Math.abs(t-c)));return w}
+const RAMPT=[[0,16],[33,10],[-33,10],[99,10],[-99,10],[158,22],[-158,22]];
+let NESTC=null;
+function rampW(x,z,dl,rdn){const t=(x+z)/SQ2;let w=1-sstep(11.8,13.3,dl);for(const[c,h]of RAMPT)w=Math.max(w,1-sstep(h-.5,h+1,Math.abs(t-c)));
+  if(rdn!==undefined){if(!NESTC)NESTC=MAP.camps.filter(c=>c[0]==='dragon'||c[0]==='drovalt');for(const c of NESTC){const d=Math.hypot(x-c[1],z-c[2]);if(d>24)continue;let a=Math.atan2(z-c[2],x-c[1])-nestOpen(c[1],c[2]);a=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));w=Math.max(w,(1-sstep(16,24,d))*(1-sstep(.8,1.2,a))*sstep(.55,.72,rdn))}}
+  return w}
+function nestArcGeo(cx,cz,ring){const th=-(nestOpen(cx,cz)+Math.PI)-1.75;return ring?new THREE.RingGeometry(.9,1,48,1,th,3.5):new THREE.CircleGeometry(1,48,th,3.5)}
+function nestOpen(cx,cz){const p=(cx-cz)/SQ2,t=(cx+cz)/SQ2,s=Math.sign(dRiv(t)-p)||1;return Math.atan2(-s,s)}
+function nestArc(cx,cz,x,z){let a=Math.atan2(z-cz,x-cx)-nestOpen(cx,cz);a=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));return sstep(1.25,1.7,a)}
 function terrain2(){const _t0=performance.now();
   const MOBL=!!MOB,N=MOBL?181:241,S=400,x0=-S/2,cell=S/(N-1);T2.N=N;T2.S=S;T2.x0=x0;
   let rs=20260101;const R=()=>(rs=(rs*16807)%2147483647)/2147483647;
@@ -1724,17 +1730,17 @@ function terrain2(){const _t0=performance.now();
     let hb=0;for(const c of NEXC){const d=Math.hypot(x-c[0],z-c[1]),lw=1-sstep(8,15,dl),wd=5+9*lw;hb=Math.max(hb,B*(1-sstep(42,42+wd,d)))}
     let h=Math.max(hj,hb)+platH(x,z,sstep);
     // river trench with sloped banks (lerps plateau down to the bed)
-    const dep=.03+1.12*sstep(5,14,dl),rw=rampW(x,z,dl),bedS=-dep*(1-sstep(.35,1.1,rdn)),bedC=-3.6*(1-sstep(.3,1.0,rdn)),bed=bedC*(1-rw)+bedS*rw,mS=1-sstep(.95,1.7,rdn),mC=1-sstep(.97,1.06,rdn),m=mC*(1-rw)+mS*rw;h=h*(1-m)+bed*m+(m>0?0:0);
+    const dep=.45+.35*sstep(5,14,dl),rw=rampW(x,z,dl,rdn),bedS=-dep*(1-sstep(.35,1.1,rdn)),bedC=-3.6*(1-sstep(.3,1.0,rdn)),bed=bedC*(1-rw)+bedS*rw,mS=1-sstep(.95,1.7,rdn),mC=1-sstep(.97,1.06,rdn),m=mC*(1-rw)+mS*rw;h=h*(1-m)+bed*m+(m>0?0:0);
     if(rdn>1.0&&rdn<1.6)h+=.18*Math.sin(rdn*7+x*.2)*(1-sstep(1.0,1.6,rdn));
     // objective pits (sunken arenas with a raised rim)
-    for(const c of bigC){const d=Math.hypot(x-c[1],z-c[2]);const pit=1-sstep(7.2,11.2,d);h=h*(1-pit)+(-1.45)*pit;h+=.55*Math.exp(-Math.pow((d-12.4)/1.5,2))*(1-m)}
+    for(const c of bigC){const d=Math.hypot(x-c[1],z-c[2]);const fl=(1-sstep(9,17,d))*(1-m),pitD=-.25*(1-sstep(7.2,11.2,d));h=h*(1-fl)+pitD*fl;h+=.55*Math.exp(-Math.pow((d-12.4)/1.5,2))*(1-m)*nestArc(c[1],c[2],x,z)}
     // camp clearings (flatten)
     let camp=0;for(const c of smallC){const d=Math.hypot(x-c[1],z-c[2]);if(d<9){const f=1-sstep(4.2,8.2,d);if(f>0){let hc=campH.get(c);if(hc===undefined){hc=J;campH.set(c,hc)}h=h*(1-f)+hc*f;camp=Math.max(camp,1-sstep(3.2,6.4,d))}}}
     // fade to flat outside the map
     const edge=1-sstep(168,196,Math.max(Math.abs(x),Math.abs(z)));h*=edge;
     H[k]=h;HB[k]=hj;RDN[k]=rdn;DL[k]=dl;
     // path mask: lanes + trails + camp clearings
-    let pm=(1-sstep(7.2,9.2,dl));const td=(dl>9&&rdn>1.3)?tdist(x,z):99;pm=Math.max(pm,(1-sstep(1.3,2.8,td))*.9,camp);pm*=Math.max(sstep(.95,1.15,rdn),1-sstep(7.5,9.5,dl));PM[k]=pm;
+    let pm=(1-sstep(7.2,9.2,dl));const td=(dl>9&&rdn>1.3)?tdist(x,z):99;pm=Math.max(pm,(1-sstep(1.3,2.8,td))*.9,camp);pm*=sstep(.95,1.15,rdn);PM[k]=pm;
     SP[k*4]=0;SP[k*4+1]=0;SP[k*4+2]=0;SP[k*4+3]=0;
     COL[k*3]=dire;COL[k*3+1]=bio;COL[k*3+2]=0}
   // slopes -> cliff weight, AO from curvature, final splat + macro colour
@@ -1748,7 +1754,7 @@ function terrain2(){const _t0=performance.now();
     const inRiv=1-sstep(.8,1.05,rdn),bank=sstep(.9,1.05,rdn)*(1-sstep(1.15,1.7,rdn));
     let wm=(1-dire)*(1-pm)*(1-cl),wr=dire*(1-pm)*(1-cl),wp=pm*(1-cl),wc=cl;
     wr=wr*(1-inRiv)+inRiv;wm*=(1-inRiv);wp*=(1-inRiv);wc*=(1-inRiv*.7);
-    const rzn=rampW(x,z,DL[k])*(1-sstep(1.2,1.7,rdn))*sstep(.1,.5,rdn);if(rzn>0){wm*=(1-rzn);wr*=(1-rzn);wc*=(1-rzn);wp=wp*(1-rzn)+rzn}RZ[k]=rzn;
+    const rzn=rampW(x,z,DL[k],rdn)*(1-sstep(1.8,3.0,rdn))*sstep(.85,1.0,rdn);if(rzn>0){wm*=(1-rzn);wr*=(1-rzn);wc*=(1-rzn);wp=wp*(1-rzn)+rzn}RZ[k]=rampW(x,z,DL[k],rdn)*(1-sstep(1.8,3.0,rdn));
     SP[k*4]=wm;SP[k*4+1]=wr;SP[k*4+2]=wp;SP[k*4+3]=wc;
     // macro colour variation
     const n1=fbm(x*.03,z*.03,2),n2=fbm(x*.09,z*.09,6);let tr=.86+n1*.3+(n2-.5)*.14,tg=tr,tb=tr;
@@ -1758,8 +1764,9 @@ function terrain2(){const _t0=performance.now();
     if(inRiv>0){const b=inRiv;tr=tr*(1-b)+.2*b;tg=tg*(1-b)+.4*b;tb=tb*(1-b)+.34*b}
     if(bank>0){tr=tr*(1-.35*bank)+.78*.35*bank;tg=tg*(1-.35*bank)+.66*.35*bank;tb=tb*(1-.35*bank)+.44*.35*bank}
     if(pm>.2){const f=pm*.55;tr=tr*(1-f)+(.95-.3*dire)*f;tg=tg*(1-f)+(.82-.3*dire)*f;tb=tb*(1-f)+(.66-.26*dire)*f}
-    if(RZ[k]>.05){const f=RZ[k]*.7;tr=tr*(1-f)+1.12*f;tg=tg*(1-f)+.92*f;tb=tb*(1-f)+.6*f}
-    else if(rdn>.9&&rdn<1.25&&rampW(x,z,DL[k])<.2){const f=.55*(1-Math.abs(rdn-1.05)/.2);if(f>0){tr=tr*(1-f)+.8*f;tg=tg*(1-f)+.78*f;tb=tb*(1-f)+.72*f}}
+    if(RZ[k]>.05&&rdn<.95){const f=RZ[k]*.4;tr=tr*(1-f)+.5*f;tg=tg*(1-f)+.7*f;tb=tb*(1-f)+.6*f}
+    else if(RZ[k]>.05){const f=RZ[k]*.7;tr=tr*(1-f)+1.12*f;tg=tg*(1-f)+.92*f;tb=tb*(1-f)+.6*f}
+    else if(rdn>.9&&rdn<1.25&&rampW(x,z,DL[k],rdn)<.2){const f=.55*(1-Math.abs(rdn-1.05)/.2);if(f>0){tr=tr*(1-f)+.8*f;tg=tg*(1-f)+.78*f;tb=tb*(1-f)+.72*f}}
     colA[k*3]=tr;colA[k*3+1]=tg;colA[k*3+2]=tb}
   T2.H=H;T2.ok=true;T2.PM=PM;T2.DL=DL;T2.RDN=RDN;
   // --- terrain mesh ---
@@ -1807,13 +1814,13 @@ function terrain2(){const _t0=performance.now();
         float rip=a*.5+b*.3+c*.2;vec3 deep=vec3(.035,.2,.24),shal=vec3(.16,.4,.38);vec3 col=mix(deep,shal,rip*.9);
         float e=abs(vUv.y-.5)*2.;float spark=smoothstep(.78,.9,n(p*14.+t*.6))*.35;col+=vec3(.5,.8,.75)*spark;col+=vec3(.2,.32,.28)*smoothstep(.78,.98,e)*.5;
         float al=.88*(1.-smoothstep(.9,1.,e))+.06;gl_FragColor=vec4(col,al);}`});
-  const water=new THREE.Mesh(wg,wm);water.userData.t2=1;water.renderOrder=2;water.frustumCulled=false;world.add(water);
+  const water=new THREE.Mesh(wg,wm);water.userData.t2=1;water.renderOrder=-3;water.frustumCulled=false;world.add(water);
   T2.bridges=[];
   // --- objective pits: stone rims, runes, embers ---
   for(const c of bigC){const col=c[0]==='drovalt'?0x9a4aff:0xff7a2a,cx=c[1],cz=c[2],gy=HF(cx,cz);
-    const floor=mesh(G.disc,MBB(col,{transparent:true,opacity:.2,depthWrite:false}),10.5,10.5,1);floor.rotation.x=-Math.PI/2;floor.position.set(cx,gy+.12,cz);floor.userData.t2=1;world.add(floor);
-    const rn=mesh(G.ring,MBB(col,{transparent:true,opacity:.7,side:THREE.DoubleSide}),9.2,9.2,1);rn.rotation.x=-Math.PI/2;rn.position.set(cx,gy+.16,cz);rn.userData.t2=1;world.add(rn);ANIM.push(tm=>{rn.material.opacity=.55+.2*Math.sin(tm*2+cx)});
-    const rr=[];for(let k=0;k<22;k++){const a=k/22*6.283+R()*.2,d=12.4+R()*1.4;rr.push([cx+Math.cos(a)*d,cz+Math.sin(a)*d,1.5+R()*1.3])}
+    const floor=mesh(nestArcGeo(cx,cz,0),MBB(col,{transparent:true,opacity:.2,depthWrite:false}),10.5,10.5,1);floor.rotation.x=-Math.PI/2;floor.position.set(cx,gy+.12,cz);floor.userData.t2=1;world.add(floor);
+    const rn=mesh(nestArcGeo(cx,cz,1),MBB(col,{transparent:true,opacity:.7,side:THREE.DoubleSide}),9.2,9.2,1);rn.rotation.x=-Math.PI/2;rn.position.set(cx,gy+.16,cz);rn.userData.t2=1;world.add(rn);ANIM.push(tm=>{rn.material.opacity=.55+.2*Math.sin(tm*2+cx)});
+    const rr=[];for(let k=0;k<22;k++){const a=k/22*6.283+R()*.2,d=12.4+R()*1.4;if(nestArc(cx,cz,cx+Math.cos(a),cz+Math.sin(a))<.5)continue;rr.push([cx+Math.cos(a)*d,cz+Math.sin(a)*d,1.5+R()*1.3])}
     const bu=buildRocks(rr);bu.forEach(m=>{m.userData.rock=1;m.userData.t2=1;liftInst(m);world.add(m)})}
   // --- forests (biome aware), trails kept clear ---
   treeTypeFor=function(x,z,i){const b=biomeAt(x,z),h=hsh(i*1.37+x*.13+z*.29);if(b<-.4)return[1,2,3,1,2,0][(h*6)|0];if(b>.4)return[4,4,4,0,4,3][(h*6)|0];return[1,2,3,0,4][(h*5)|0]};
