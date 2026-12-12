@@ -1684,9 +1684,9 @@ function HF(x,z){if(!T2.ok)return 0;const N=T2.N,S=T2.S,fx=(x-T2.x0)/S*(N-1),fz=
 window.HF=HF;
 function biomeAt(x,z){const p=(x-z)/SQ2-dRiv((x+z)/SQ2);return Math.tanh(p/9)}   // -1 radiant .. +1 dire
 function liftInst(im,dy){const m=new THREE.Matrix4(),e=m.elements;for(let i=0;i<im.count;i++){im.getMatrixAt(i,m);e[13]+=HF(e[12],e[14])+(dy||0);im.setMatrixAt(i,m)}im.instanceMatrix.needsUpdate=true;return im}
-const RAMPT=[[0,16],[33,10],[-33,10],[99,10],[-99,10],[158,22],[-158,22]];
+const RAMPT=[[0,11],[33,7.5],[-33,7.5],[99,7.5],[-99,7.5],[128,7.5],[-128,7.5],[158,13],[-158,13]];
 let NESTC=null;
-function rampW(x,z,dl,rdn){const t=(x+z)/SQ2;let w=1-sstep(11.8,13.3,dl);for(const[c,h]of RAMPT)w=Math.max(w,1-sstep(h-.5,h+1,Math.abs(t-c)));
+function rampW(x,z,dl,rdn){const t=(x+z)/SQ2;let w=1-sstep(9.3,9.7,dl);for(const[c,h]of RAMPT)w=Math.max(w,1-sstep(h-1.0,h-.6,Math.abs(t-c)));
   if(rdn!==undefined){if(!NESTC)NESTC=MAP.camps.filter(c=>c[0]==='dragon'||c[0]==='drovalt');for(const c of NESTC){const d=Math.hypot(x-c[1],z-c[2]);if(d>24)continue;let a=Math.atan2(z-c[2],x-c[1])-nestOpen(c[1],c[2]);a=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));w=Math.max(w,(1-sstep(16,24,d))*(1-sstep(.8,1.2,a))*sstep(.55,.72,rdn))}}
   return w}
 function nestArcGeo(cx,cz,ring){const th=-(nestOpen(cx,cz)+Math.PI)-1.75;return ring?new THREE.RingGeometry(.9,1,48,1,th,3.5):new THREE.CircleGeometry(1,48,th,3.5)}
@@ -1730,7 +1730,7 @@ function terrain2(){const _t0=performance.now();
     let hb=0;for(const c of NEXC){const d=Math.hypot(x-c[0],z-c[1]),lw=1-sstep(8,15,dl),wd=5+9*lw;hb=Math.max(hb,B*(1-sstep(42,42+wd,d)))}
     let h=Math.max(hj,hb)+platH(x,z,sstep);
     // river trench with sloped banks (lerps plateau down to the bed)
-    const dep=.45+.35*sstep(5,14,dl),rw=rampW(x,z,dl,rdn),bedS=-dep*(1-sstep(.35,1.1,rdn)),bedC=-3.6*(1-sstep(.3,1.0,rdn)),bed=bedC*(1-rw)+bedS*rw,mS=1-sstep(.95,1.7,rdn),mC=1-sstep(.97,1.06,rdn),m=mC*(1-rw)+mS*rw;h=h*(1-m)+bed*m+(m>0?0:0);
+    const rw=rampW(x,z,dl,rdn),sS=1-sstep(.15,1.2,rdn),uS=sS*4,fS=Math.floor(uS),stp=Math.min(1,(fS+sstep(.8,1,uS-fS))/4),bedS=-3.9*stp,bedC=-5.6*(1-sstep(.8,.97,rdn)),bed=bedC*(1-rw)+bedS*rw,mS=1-sstep(.95,1.7,rdn),mC=1-sstep(.97,1.06,rdn),m=mC*(1-rw)+mS*rw;h=h*(1-m)+bed*m+(m>0?0:0);h+=.55*(1-rw)*sstep(1.0,1.12,rdn)*(1-sstep(1.5,2.6,rdn));
     if(rdn>1.0&&rdn<1.6)h+=.18*Math.sin(rdn*7+x*.2)*(1-sstep(1.0,1.6,rdn));
     // objective pits (sunken arenas with a raised rim)
     for(const c of bigC){const d=Math.hypot(x-c[1],z-c[2]);const fl=(1-sstep(9,17,d))*(1-m),pitD=-.25*(1-sstep(7.2,11.2,d));h=h*(1-fl)+pitD*fl;h+=.55*Math.exp(-Math.pow((d-12.4)/1.5,2))*(1-m)*nestArc(c[1],c[2],x,z)}
@@ -1764,7 +1764,7 @@ function terrain2(){const _t0=performance.now();
     if(inRiv>0){const b=inRiv;tr=tr*(1-b)+.2*b;tg=tg*(1-b)+.4*b;tb=tb*(1-b)+.34*b}
     if(bank>0){tr=tr*(1-.35*bank)+.78*.35*bank;tg=tg*(1-.35*bank)+.66*.35*bank;tb=tb*(1-.35*bank)+.44*.35*bank}
     if(pm>.2){const f=pm*.55;tr=tr*(1-f)+(.95-.3*dire)*f;tg=tg*(1-f)+(.82-.3*dire)*f;tb=tb*(1-f)+(.66-.26*dire)*f}
-    if(RZ[k]>.05&&rdn<.95){const f=RZ[k]*.4;tr=tr*(1-f)+.5*f;tg=tg*(1-f)+.7*f;tb=tb*(1-f)+.6*f}
+    if(RZ[k]>.05&&rdn<.95){const dry=H[k]>-3.3,f=RZ[k]*(dry?.7:.5),cr=dry?.42:.3,cg=dry?.64:.62,cb=dry?.78:.72;tr=tr*(1-f)+cr*f;tg=tg*(1-f)+cg*f;tb=tb*(1-f)+cb*f}
     else if(RZ[k]>.05){const f=RZ[k]*.7;tr=tr*(1-f)+1.12*f;tg=tg*(1-f)+.92*f;tb=tb*(1-f)+.6*f}
     else if(rdn>.9&&rdn<1.25&&rampW(x,z,DL[k],rdn)<.2){const f=.55*(1-Math.abs(rdn-1.05)/.2);if(f>0){tr=tr*(1-f)+.8*f;tg=tg*(1-f)+.78*f;tb=tb*(1-f)+.72*f}}
     colA[k*3]=tr;colA[k*3+1]=tg;colA[k*3+2]=tb}
@@ -1804,7 +1804,7 @@ function terrain2(){const _t0=performance.now();
   // --- water ribbon ---
   const CL=T2.CL,nv=CL.length,wp=new Float32Array(nv*2*3),wu=new Float32Array(nv*2*2),wi=[];let acc=0;
   for(let i=0;i<nv;i++){const a=CL[Math.max(0,i-1)],b=CL[Math.min(nv-1,i+1)],tx=b[0]-a[0],tz=b[1]-a[1],L=Math.hypot(tx,tz),nx=-tz/L,nz=tx/L,hw=CL[i][3]+1.8;if(i)acc+=Math.hypot(CL[i][0]-CL[i-1][0],CL[i][1]-CL[i-1][1]);
-    wp.set([CL[i][0]+nx*hw,-.1,CL[i][1]+nz*hw,CL[i][0]-nx*hw,-.1,CL[i][1]-nz*hw],i*6);wu.set([acc,0,acc,1],i*4);if(i<nv-1){const q=i*2;wi.push(q,q+1,q+2,q+1,q+3,q+2)}}
+    wp.set([CL[i][0]+nx*hw,-3.2,CL[i][1]+nz*hw,CL[i][0]-nx*hw,-3.2,CL[i][1]-nz*hw],i*6);wu.set([acc,0,acc,1],i*4);if(i<nv-1){const q=i*2;wi.push(q,q+1,q+2,q+1,q+3,q+2)}}
   const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(wp,3));wg.setAttribute('uv',new THREE.BufferAttribute(wu,2));wg.setIndex(wi);
   const wm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{t:LILYT},vertexShader:'varying vec2 vUv;varying vec3 vW;void main(){vUv=uv;vW=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`uniform float t;varying vec2 vUv;varying vec3 vW;
@@ -1857,7 +1857,7 @@ function terrain2(){const _t0=performance.now();
   const lsp=[],NL=MOBL?32:60;for(let n=0,tt=0;lsp.length<NL&&tt<6000;tt++){const t=(R()*2-1)*140,q=T2.CL[Math.round((t+222)/2)];if(!q)continue;const tg=T2.CL[Math.round((t+222)/2)+1]||q,tx=tg[0]-q[0],tz=tg[1]-q[1],L=Math.hypot(tx,tz)||1,off=(R()*2-1)*(q[3]*.72),x=q[0]-tz/L*off,z=q[1]+tx/L*off;
     if(ldist(x,z)<MAP.lw/2+4.5)continue;if([[0,0],[-60,-60],[60,60]].some(r=>Math.hypot(x-r[0],z-r[1])<8))continue;if(bigC.some(c=>Math.hypot(x-c[1],z-c[2])<12))continue;if(lsp.some(s=>Math.hypot(s[0]-x,s[1]-z)<4.6))continue;lsp.push([x,z])}
   const Ls=[[],[]];lsp.forEach((s,i)=>Ls[(i%5<2)?0:1].push(s));const od=new THREE.Object3D();
-  Ls.forEach((L,k)=>{if(!L.length)return;const im=new THREE.InstancedMesh(lg[k],lm[k],L.length);L.forEach((s,i)=>{const sc=k===0?2.6+R()*1.1:2.3+R()*1.0;od.position.set(s[0],-.06,s[1]);od.rotation.set(0,R()*6.28,0);od.scale.set(sc,sc*(k===0?1:.9),sc);od.updateMatrix();im.setMatrixAt(i,od.matrix)});im.frustumCulled=false;im.userData.lily=1;im.userData.t2=1;world.add(im)});
+  Ls.forEach((L,k)=>{if(!L.length)return;const im=new THREE.InstancedMesh(lg[k],lm[k],L.length);L.forEach((s,i)=>{const sc=k===0?2.6+R()*1.1:2.3+R()*1.0;od.position.set(s[0],-3.14,s[1]);od.rotation.set(0,R()*6.28,0);od.scale.set(sc,sc*(k===0?1:.9),sc);od.updateMatrix();im.setMatrixAt(i,od.matrix)});im.frustumCulled=false;im.userData.lily=1;im.userData.t2=1;world.add(im)});
   // --- minimap underlay ---
   const mm=document.createElement('canvas');mm.width=mm.height=260;const mg=mm.getContext('2d'),id=mg.createImageData(260,260);
   for(let py=0;py<260;py++)for(let px=0;px<260;px++){const x=px/260*300-150,z=py/260*300-150,rq=riverQ(x,z),b=biomeAt(x,z),h=HF(x,z),dire=b>0?Math.min(1,b*1.3):0;let r=44+(1-dire)*0-30*dire,g=92-35*dire,bl=48+10*dire;r=r*(1-dire)+66*dire;g=g*(1-dire)+72*dire;bl=bl*(1-dire)+74*dire;
@@ -1878,7 +1878,7 @@ function perfAdapt(){const now=performance.now();if(!T2.pt){T2.pt=now;T2.pf=0;T2
   else if(T2.stage===1){T2.stage=2;if(fps<24){world.children.forEach(o=>{if(o.isInstancedMesh&&o.userData.t2&&!o.userData.rock)o.count=Math.max(1,(o.count*(o.userData.lily?.6:.5))|0)})}}}
 function entLift(){if(typeof T2==='undefined'||!T2.ok)return;perfAdapt();
   if(window.__LW)for(const w of window.__LW){const o=w.userData.o;if(!o)continue;const a=(o.isGroup&&o.position.x===0&&o.position.z===0&&o.children[0])?o.children[0].position:o.position;w.position.y=0;lfHook(w)}for(const k of['h','m','j','p']){const o=ent[k];if(!o)continue;for(const id in o){const e=o[id];if(e&&e.g&&typeof e.x==='number'&&typeof e.z==='number')e.g.position.y+=HF(e.x,e.z)}}
-  const cy=HF(camX,camZ)*.8;T2.camY=(T2.camY===undefined?cy:T2.camY+(cy-T2.camY)*.12);cam.position.y+=T2.camY;cam.lookAt(cam.position.x,T2.camY,cam.position.z-23);if(window.__dbgcam)window.__dbgcam(cam)}
+  const cy=Math.max(HF(camX,camZ)*.8,-.5);T2.camY=(T2.camY===undefined?cy:T2.camY+(cy-T2.camY)*.12);cam.position.y+=T2.camY;cam.lookAt(cam.position.x,T2.camY,cam.position.z-23);if(window.__camHook)window.__camHook(cam);if(window.__dbgcam)window.__dbgcam(cam)}
 function heroAnim(dt){entLift();monAnim(dt);for(const id in ent.h){const e=ent.h[id];if(e.x===null||e.hidden)continue;const H=e.g.userData.hr;if(!H)continue;
   const mv=e.mv||0,rc=!!(e.fl&2)&&!e.dead;
   if(rc&&!H.rc){H.rc=1;H.rcT=0;H.rcX=e.x;H.rcZ=e.z;H.castT=0;RCFX.fire({bt:9})}
@@ -5872,7 +5872,7 @@ function buildMM(){
   const nz=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;return s-Math.floor(s)};
   for(let py=0;py<Z;py++)for(let px=0;px<Z;px++){
     const x=-150+(px+.5)/Z*300,z=-150+(py+.5)/Z*300,h=HF(x,z);
-    const hx=HF(x+1.4,z)-HF(x-1.4,z),hz=HF(x,z+1.4)-HF(x,z-1.4),sh=Math.min(1.35,Math.max(.55,1-(hx*.55+hz*.55)*.9+(h-2)*.025));
+    let hx=HF(x+1.4,z)-HF(x-1.4,z),hz=HF(x,z+1.4)-HF(x,z-1.4),sh=Math.min(1.35,Math.max(.55,1-(hx*.55+hz*.55)*.9+(h-2)*.025));
     const dire=ss(-3,3,(x-z)/SQ-dRiv((x+z)/SQ));
     let r=48+(1-dire)*8-dire*14,g=104-dire*40,b=62+dire*34;               // radiant grass -> dire dusk
     const n=(nz(px*.7,py*.7)-.5)*10;r+=n;g+=n*1.2;b+=n;
@@ -5880,7 +5880,7 @@ function buildMM(){
     if(h>3.6){const t=ss(3.6,9.5,h)*.55;r=r*(1-t)+(150-dire*40)*t;g=g*(1-t)+(142-dire*40)*t;b=b*(1-t)+(120-dire*20)*t}   // plateaus / respawn platforms brighter
     if(pm>.3){const t=Math.min(1,pm)*.8;r=r*(1-t)+196*t;g=g*(1-t)+168*t;b=b*(1-t)+112*t}                           // lanes + trails
     if(rd<1.55){const bank=1-ss(1,1.55,rd);r=r*(1-.7*bank)+176*.7*bank;g=g*(1-.7*bank)+160*.7*bank;b=b*(1-.7*bank)+108*.7*bank}
-    if(rd<1.05){const t=1-ss(.5,1.05,rd);r=r*(1-t)+30*t;g=g*(1-t)+110*t;b=b*(1-t)+170*t}                              // river
+    if(rd<1.05){const t=1-ss(.5,1.05,rd);r=r*(1-t)+30*t;g=g*(1-t)+110*t;b=b*(1-t)+170*t;sh=1+(sh-1)*(1-t*.9)}                              // river
     r*=sh;g*=sh;b*=sh;const q=(py*Z+px)*4;d[q]=Math.max(0,Math.min(255,r));d[q+1]=Math.max(0,Math.min(255,g));d[q+2]=Math.max(0,Math.min(255,b));d[q+3]=255}
   c.putImageData(im,0,0);const X=v=>(v+150)*k;
   // lane edges + centre line
@@ -5888,6 +5888,8 @@ function buildMM(){
   for(const n in MAP.lanes){const P=MAP.lanes[n];c.beginPath();P.forEach((p,i)=>i?c.lineTo(X(p[0]),X(p[1])):c.moveTo(X(p[0]),X(p[1])));c.strokeStyle='rgba(60,44,18,.55)';c.lineWidth=(MAP.lw+1.6)*k;c.stroke();c.strokeStyle='rgba(214,186,124,.55)';c.lineWidth=(MAP.lw-1)*k;c.stroke();c.strokeStyle='rgba(255,240,200,.22)';c.lineWidth=1.1;c.setLineDash([4,5]);c.stroke();c.setLineDash([])}
   // jungle trails
   if(T2.trails)for(const t of T2.trails){c.beginPath();t.forEach((p,i)=>i?c.lineTo(X(p[0]),X(p[1])):c.moveTo(X(p[0]),X(p[1])));c.strokeStyle='rgba(60,44,18,.5)';c.lineWidth=3.4*k;c.stroke();c.strokeStyle='rgba(204,178,120,.8)';c.lineWidth=2.1*k;c.stroke()}
+  // river crossings: short jungle trails that lead from the jungle down to the stairs and stop at the water's edge (the river itself stays solid blue)
+  for(const[ct]of RAMPT){if(Math.abs(ct)<1||Math.abs(ct)>150)continue;const dd=dRiv(ct),hw0=hwRiv(ct);for(const s of[-1,1]){const A=dd+s*(hw0+9),B=dd+s*(hw0+.6);c.beginPath();c.moveTo(X((ct+A)/SQ),X((ct-A)/SQ));c.lineTo(X((ct+B)/SQ),X((ct-B)/SQ));c.strokeStyle='rgba(60,44,18,.5)';c.lineWidth=3.4*k;c.stroke();c.strokeStyle='rgba(204,178,120,.8)';c.lineWidth=2.1*k;c.stroke()}}
   // lane-side cliff walls
   c.fillStyle='rgba(40,42,48,.9)';for(const r of MAP.rocks){c.beginPath();c.arc(X(r[0]),X(r[1]),Math.max(1.3,r[2]*.55*k),0,6.3);c.fill()}c.fillStyle='rgba(150,155,165,.55)';for(const r of MAP.rocks){c.beginPath();c.arc(X(r[0])-.6,X(r[1])-.6,Math.max(.7,r[2]*.28*k),0,6.3);c.fill()}
   // camps / pits
@@ -6064,7 +6066,7 @@ function pick(){try{const v=speechSynthesis.getVoices();if(!v||!v.length)return;
 if(window.speechSynthesis){pick();try{speechSynthesis.addEventListener('voiceschanged',pick)}catch(e){speechSynthesis.onvoiceschanged=pick}}
 function unlock(){if(unlocked||!window.speechSynthesis)return;unlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='en-US';speechSynthesis.speak(u);speechSynthesis.resume()}catch(e){}pick()}
 ['touchstart','touchend','pointerdown','click','keydown'].forEach(ev=>addEventListener(ev,unlock,{passive:true,capture:true}));
-function speak(t,pitch){const u=new SpeechSynthesisUtterance(t);u.lang='en-US';if(VOICE)u.voice=VOICE;u.pitch=pitch;u.rate=.95;u.volume=1;window.__spu.push(u);if(window.__spu.length>6)window.__spu.shift();u.onend=u.onerror=()=>{const i=window.__spu.indexOf(u);if(i>=0)window.__spu.splice(i,1)};try{speechSynthesis.resume()}catch(e){}speechSynthesis.speak(u)}
+function speak(t,pitch){const u=new SpeechSynthesisUtterance(t);u.lang='en-US';if(VOICE)u.voice=VOICE;u.pitch=pitch;u.rate=.95;u.volume=window.SET?SET.ann/100:1;window.__spu.push(u);if(window.__spu.length>6)window.__spu.shift();u.onend=u.onerror=()=>{const i=window.__spu.indexOf(u);if(i>=0)window.__spu.splice(i,1)};try{speechSynthesis.resume()}catch(e){}speechSynthesis.speak(u)}
 say=function(t,pitch=.7){if(muted)return;const n=performance.now();if(n-last<1200)return;last=n;
   if(!window.speechSynthesis){tone(420,.18,'triangle',.1,640);return}
   try{if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(()=>{try{speak(t,pitch)}catch(e){}},90)}else speak(t,pitch)}catch(e){tone(420,.18,'triangle',.1,640)}};
@@ -6232,9 +6234,234 @@ let done=false;['touchstart','touchend','pointerdown','click','keydown'].forEach
 const touch=()=>(typeof MOB!=='undefined'&&MOB)||('ontouchstart'in window)||navigator.maxTouchPoints>0||!window.speechSynthesis;
 const prevSay=say;let last=0;
 say=function(t,p){if(muted)return;const k=String(t||'').toLowerCase().trim();
-  if(VCLIP[k]&&touch()){const n=performance.now();if(n-last<700)return;last=n;
-    load(k).then(b=>{if(!b)return prevSay(t,p);const a=ctx();try{if(a.state!=='running')a.resume();const s=a.createBufferSource(),g=a.createGain();g.gain.value=1.6;s.buffer=b;s.connect(g);g.connect(a.destination);s.start(0)}catch(e){prevSay(t,p)}});return}
+  const vm=window.SET?SET.voice:'auto';if(VCLIP[k]&&(vm==='clips'||(vm==='auto'&&touch()))){const n=performance.now();if(n-last<700)return;last=n;
+    load(k).then(b=>{if(!b)return prevSay(t,p);const a=ctx();try{if(a.state!=='running')a.resume();const s=a.createBufferSource(),g=a.createGain();g.gain.value=1.6*(window.SET?SET.ann/100:1);s.buffer=b;s.connect(g);g.connect(a.destination);s.start(0)}catch(e){prevSay(t,p)}});return}
   prevSay(t,p)};
+})();
+
+
+// ===== v18: settings (in-game + lobby), camera height / ground view, two-finger gestures, audio mix, graphics presets =====
+var SET=(function(){
+const KEY='riftSettings.v1';
+const DEF0={quality:'auto',fx:100,fps:0,showFps:true,
+  cam:'tactical',pitch:57,dist:42,fov:100,twoFinger:true,pinch:true,wheel:true,invert:false,
+  master:100,sfx:100,ann:100,annOn:true,voice:'auto',
+  hud:100,mm:100,rng:true,dmg:true,ctl:100};
+let o=Object.assign({},DEF0);
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s==='object')for(const k in DEF0)if(k in s&&typeof s[k]===typeof DEF0[k])o[k]=s[k]}catch(e){}
+o.save=()=>{try{const c={};for(const k in DEF0)c[k]=o[k];localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
+o.DEF=DEF0;return o})();
+window.SET=SET;
+
+(function(){
+const CAMP={tactical:{pitch:57,dist:42,fov:100},close:{pitch:46,dist:28,fov:100},ground:{pitch:9,dist:15,fov:150}};
+const clampN=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+// ---------- camera ----------
+const CS={p:57,d:42,f:100,low:0};
+let lastFovApplied=0;
+window.__camHook=function(cam){
+  const dt=Math.min(.1,(performance.now()-(CS.t||performance.now()))/1000||.016);CS.t=performance.now();
+  const k=1-Math.exp(-9*dt);
+  CS.p+=(SET.pitch-CS.p)*k;CS.d+=(SET.dist-CS.d)*k;CS.f+=(SET.fov-CS.f)*k;
+  const low=clampN((30-CS.p)/18,0,1);CS.low=low;
+  const ph=CS.p*Math.PI/180,R=CS.d,tx=cam.position.x,tz=cam.position.z-23,gy=(typeof T2!=='undefined'&&T2.camY)||0;
+  const ty=gy+low*1.9;
+  let px=tx,py=ty+R*Math.sin(ph),pz=tz+R*Math.cos(ph);
+  try{if(typeof HF==='function'){const g=HF(px,pz);if(py<g+1.6)py=g+1.6}}catch(e){}
+  cam.position.set(px,py,pz);cam.lookAt(tx,ty,tz);
+  const base=innerWidth/innerHeight<1.2?52:(typeof MOB!=='undefined'&&MOB)?42:38,fv=base*CS.f/100;
+  if(Math.abs(cam.fov-fv)>.05){cam.fov=fv;cam.updateProjectionMatrix()}
+  // low view: pull the horizon haze in a little and let the fog-of-war sheet (floats at y=11) stay out of the way
+  try{if(scene&&scene.fog){scene.fog.near=150-90*low;scene.fog.far=360-130*low}if(typeof fogMesh!=='undefined'&&fogMesh&&fogMesh.material){const want=low>.5?THREE.DoubleSide:THREE.FrontSide;if(fogMesh.material.side!==want){fogMesh.material.side=want;fogMesh.material.needsUpdate=true}}}catch(e){}
+};
+function setCamPreset(n){const c=CAMP[n];if(!c)return;SET.cam=n;SET.pitch=c.pitch;SET.dist=c.dist;SET.fov=c.fov;SET.save();syncUI()}
+
+// two-finger drag = camera height, pinch = zoom (touches that start on the game canvas only)
+(function(){
+const cvs=document.getElementById('cv')||document.querySelector('canvas');
+const T=new Map();let g=null;
+const cnt=()=>[...T.values()];
+function startG(){const a=cnt();if(a.length<2)return;g={cy:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),mode:null,acc:0,dacc:0};try{panT=null}catch(e){}}
+window.addEventListener('touchstart',e=>{if(typeof inGame==='undefined'||!inGame)return;for(const t of e.changedTouches)if(t.target===cvs)T.set(t.identifier,{x:t.clientX,y:t.clientY});
+  if(T.size>=2&&!g){startG()}if(g){e.preventDefault();e.stopPropagation()}},{capture:true,passive:false});
+window.addEventListener('touchmove',e=>{if(!g)return;let any=false;for(const t of e.changedTouches)if(T.has(t.identifier)){T.set(t.identifier,{x:t.clientX,y:t.clientY});any=true}
+  if(!any)return;e.preventDefault();e.stopPropagation();const a=cnt();if(a.length<2)return;
+  const cy=(a[0].y+a[1].y)/2,d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),dy=cy-g.cy,dd=d-g.d;g.cy=cy;g.d=d;g.acc+=dy;g.dacc+=dd;
+  if(!g.mode){if(Math.abs(g.dacc)>14&&Math.abs(g.dacc)>Math.abs(g.acc)*1.2&&SET.pinch)g.mode='zoom';else if(Math.abs(g.acc)>10&&SET.twoFinger)g.mode='height';else return}
+  if(g.mode==='height'){const s=SET.invert?-1:1;SET.pitch=clampN(SET.pitch-dy*.22*s,6,64);SET.cam='custom';liveSync()}   // drag up = higher
+  else{SET.dist=clampN(SET.dist-dd*.12,10,64);SET.cam='custom';liveSync()}
+},{capture:true,passive:false});
+const end=e=>{let had=false;for(const t of e.changedTouches)if(T.delete(t.identifier))had=true;if(g){e.stopPropagation();if(T.size<2){g=null;SET.save();syncUI()}}};
+window.addEventListener('touchend',end,{capture:true,passive:false});window.addEventListener('touchcancel',end,{capture:true,passive:false});
+// desktop: wheel = zoom, Ctrl/Shift + wheel = height
+window.addEventListener('wheel',e=>{if(typeof inGame==='undefined'||!inGame||!SET.wheel||e.target!==cvs)return;e.preventDefault();
+  if(e.ctrlKey||e.shiftKey){SET.pitch=clampN(SET.pitch+(SET.invert?-1:1)*Math.sign(e.deltaY)*3,6,64)}else SET.dist=clampN(SET.dist+Math.sign(e.deltaY)*3,10,64);
+  SET.cam='custom';liveSync();clearTimeout(window.__wsv);window.__wsv=setTimeout(()=>{SET.save();syncUI()},400)},{passive:false});
+})();
+
+// ---------- graphics ----------
+const QP={low:{pr:.7,den:.45},med:{pr:1,den:.75},high:{pr:Math.min(window.devicePixelRatio||1,(typeof MOB!=='undefined'&&MOB)?1.25:1.75),den:1}};
+function autoQ(){return (typeof MOB!=='undefined'&&MOB)?'med':'high'}
+function applyQuality(){
+  const q=SET.quality==='auto'?autoQ():SET.quality,c=QP[q]||QP.med;
+  try{if(typeof R!=='undefined'&&R&&R.setPixelRatio){R.setPixelRatio(c.pr);if(typeof resize==='function')resize()}}catch(e){}
+  try{if(typeof world!=='undefined')world.children.forEach(m=>{if(m.isInstancedMesh&&m.userData&&m.userData.t2&&!m.userData.rock){if(m.userData.c0===undefined)m.userData.c0=m.count;m.count=Math.max(1,Math.round(m.userData.c0*c.den))}})}catch(e){}
+}
+// effect intensity scales particle bursts
+if(typeof puff==='function'){const _p=puff;puff=function(x,y,z,c,n,a,b,d){const k=SET.fx/100;if(k>=.99)return _p.apply(this,arguments);if(k<=.02)return;arguments[4]=Math.max(1,Math.round(n*k));return _p.apply(this,arguments)}}
+// frame-rate cap (0 = off)
+(function(){const raf=window.requestAnimationFrame.bind(window);let last=0;window.requestAnimationFrame=function(cb){return raf(function w(ts){const cap=SET.fps;if(cap>0&&ts-last<1000/cap-2){return raf(w)}last=ts;cb(ts)})}})();
+
+// ---------- audio ----------
+(function(){
+let master=null,dest=null;const _c=AudioNode.prototype.connect;
+function ensure(a){if(!a||master&&master.context===a)return;try{master=a.createGain();dest=a.destination;_c.call(master,dest);master.gain.value=SET.master/100}catch(e){master=null}}
+AudioNode.prototype.connect=function(d,...r){if(master&&d===dest&&this!==master)d=master;return _c.call(this,d,...r)};
+if(typeof ac==='function'){const _a=ac;ac=function(){const a=_a.apply(this,arguments);ensure(a);return a}}
+window.__setMaster=()=>{if(master)master.gain.value=SET.master/100};
+if(typeof tone==='function'){const _t=tone;tone=function(f,d,ty,v,f2){const k=SET.sfx/100;if(k<=.01)return;return _t(f,d,ty,(v===undefined?.08:v)*k,f2)}}
+if(typeof say==='function'){const _s=say;say=function(t,p){if(!SET.annOn||SET.ann<=0)return;return _s(t,p)}}
+})();
+
+// ---------- interface ----------
+(function(){
+if(typeof floatTxt==='function'){const _f=floatTxt;floatTxt=function(){if(!SET.dmg)return;return _f.apply(this,arguments)}}
+if(typeof atkRange==='function'){const _r=atkRange;atkRange=function(){return SET.rng?_r():0}}
+})();
+function applyUI(){
+  const s=SET.hud/100,st=document.getElementById('rsStyle')||(()=>{const e=document.createElement('style');e.id='rsStyle';document.head.appendChild(e);return e})();
+  st.textContent=`#tl{transform:scale(${s});transform-origin:0 0}#tr{transform:scale(${s});transform-origin:100% 0}#mm{opacity:${SET.mm/100}}#joy{zoom:${SET.ctl/100}}#fan{zoom:${SET.ctl/100}}`;
+  const pe=typeof pingEl!=='undefined'?pingEl:null;if(pe)pe.style.display=SET.showFps?'':'none';
+}
+function applyAll(){applyQuality();applyUI();if(window.__setMaster)window.__setMaster()}
+function liveSync(){const p=document.getElementById('rsPitchV'),d=document.getElementById('rsDistV');syncUI(true)}
+
+// ---------- panel ----------
+const css=document.createElement('style');css.textContent=`
+#rsBtn{position:fixed;z-index:70;width:38px;height:38px;border-radius:50%;border:1.5px solid #c8a24a;background:rgba(6,14,26,.88);color:#f0d890;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 2px 10px #0009;-webkit-tap-highlight-color:transparent}
+#rsBtn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mob #rsBtn{width:34px;height:34px}
+#rsOv{position:fixed;inset:0;z-index:9000;background:rgba(2,6,12,.62);display:none;align-items:center;justify-content:center;font-family:inherit;-webkit-user-select:none;user-select:none}
+#rsOv.on{display:flex}
+#rsBox{width:min(94vw,560px);max-height:min(88vh,720px);background:linear-gradient(#0c1a2c,#07111e);border:2px solid #8a6d2f;border-radius:10px;color:#e8dcb8;display:flex;flex-direction:column;box-shadow:0 10px 50px #000}
+#rsHead{display:flex;align-items:center;padding:10px 12px 6px;gap:8px}#rsHead h3{margin:0;font-size:18px;letter-spacing:2px;color:#f0d890;flex:1}
+#rsX{width:40px;height:40px;border-radius:50%;border:1.5px solid #8a6d2f;background:#14263c;color:#f0d890;font-size:20px;cursor:pointer;line-height:1}
+#rsTabs{display:flex;gap:6px;padding:4px 12px 8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}#rsTabs::-webkit-scrollbar{display:none}
+#rsTabs button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid #4a5a6c;background:#0f2034;color:#c9c0a4;font-size:14px;cursor:pointer;white-space:nowrap}
+#rsTabs button.on{background:linear-gradient(#c8962d,#8a6420);color:#1a1204;border-color:#f0d890;font-weight:bold}
+#rsBody{padding:4px 14px 10px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;min-height:150px;overscroll-behavior:contain}
+.rsR{padding:10px 0;border-bottom:1px solid #1d3048}.rsR:last-child{border-bottom:0}
+.rsL{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;min-height:30px}.rsL small{display:block;color:#8fa0b4;font-size:12px;margin-top:2px;font-weight:normal}
+.rsV{color:#f0d890;font-variant-numeric:tabular-nums;font-size:14px;min-width:46px;text-align:right}
+.rsR input[type=range]{width:100%;height:34px;margin:2px 0 0;background:transparent;-webkit-appearance:none;appearance:none;touch-action:pan-y}
+.rsR input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#c8962d var(--p,50%),#25374e var(--p,50%))}
+.rsR input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#25374e}.rsR input[type=range]::-moz-range-progress{height:8px;border-radius:4px;background:#c8962d}
+.rsR input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#f0d890;border:2px solid #8a6420;margin-top:-10px;box-shadow:0 2px 6px #0008}
+.rsR input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#f0d890;border:2px solid #8a6420}
+.rsSw{flex:0 0 auto;width:54px;height:32px;border-radius:16px;background:#25374e;border:1.5px solid #4a5a6c;position:relative;cursor:pointer;transition:background .15s}
+.rsSw::after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#c9c0a4;transition:left .15s,background .15s}
+.rsSw.on{background:#8a6420;border-color:#f0d890}.rsSw.on::after{left:25px;background:#f0d890}
+.rsSeg{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.rsSeg button{flex:1 1 0;min-width:72px;min-height:44px;border-radius:8px;border:1.5px solid #4a5a6c;background:#0f2034;color:#c9c0a4;font-size:14px;cursor:pointer;padding:4px 6px}
+.rsSeg button.on{background:linear-gradient(#c8962d,#8a6420);color:#1a1204;border-color:#f0d890;font-weight:bold}
+.rsNote{font-size:12px;color:#8fa0b4;padding:8px 2px 2px;line-height:1.4}
+#rsFoot{display:flex;gap:8px;padding:10px 12px 12px;border-top:1px solid #1d3048}
+#rsFoot button{flex:1;min-height:46px;border-radius:8px;font-size:15px;cursor:pointer;border:1.5px solid #8a6d2f;background:#14263c;color:#f0d890}
+#rsFoot button.pri{background:linear-gradient(#c8962d,#8a6420);color:#1a1204;font-weight:bold;border-color:#f0d890}
+@media (max-width:640px),(max-height:520px){#rsOv{align-items:flex-end}#rsBox{width:100vw;max-height:92vh;border-radius:14px 14px 0 0;border-width:2px 0 0}}
+@media (max-height:520px) and (orientation:landscape){#rsOv{align-items:center}#rsBox{width:min(96vw,640px);max-height:96vh;border-radius:10px;border-width:2px}#rsBody{min-height:80px}}
+`;document.head.appendChild(css);
+
+const GEAR='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+const ov=document.createElement('div');ov.id='rsOv';
+ov.innerHTML='<div id="rsBox" role="dialog" aria-label="Settings"><div id="rsHead"><h3>SETTINGS</h3><button id="rsX" aria-label="Close">✕</button></div><div id="rsTabs"></div><div id="rsBody"></div><div id="rsFoot"><button id="rsReset">Reset all</button><button class="pri" id="rsDone">Done</button></div></div>';
+document.body.appendChild(ov);
+
+const TABS=[['cam','Camera'],['gfx','Graphics'],['aud','Audio'],['ui','Interface']];
+let tab='cam';
+const ROWS={
+ cam:[
+  {t:'seg',k:'cam',label:'View',opts:[['tactical','Tactical'],['close','Close'],['ground','Ground level']],on:v=>setCamPreset(v),note:'Ground level puts the camera at your champion\'s height so you can see the 3D world around you.'},
+  {t:'rng',k:'pitch',label:'Camera height',min:6,max:64,step:1,fmt:v=>v<20?'Ground':v+'°',note:'Low = look across the map at champion level. High = top-down.'},
+  {t:'rng',k:'dist',label:'Zoom distance',min:10,max:64,step:1,fmt:v=>v+''},
+  {t:'rng',k:'fov',label:'Field of view',min:70,max:170,step:5,fmt:v=>v+'%'},
+  {t:'sw',k:'twoFinger',label:'Two-finger drag changes height',sub:'Drag two fingers up or down together on the map',touch:1},
+  {t:'sw',k:'pinch',label:'Pinch to zoom',sub:'Spread or squeeze two fingers',touch:1},
+  {t:'sw',k:'invert',label:'Invert height drag / scroll'},
+  {t:'sw',k:'wheel',label:'Mouse wheel zoom',sub:'Ctrl + wheel changes height',desk:1}],
+ gfx:[
+  {t:'seg',k:'quality',label:'Quality',opts:[['auto','Auto'],['low','Low'],['med','Medium'],['high','High']],on:()=>applyQuality(),note:'Low renders fewer pixels and thins out trees and plants. Use it if the game stutters.'},
+  {t:'rng',k:'fx',label:'Effects intensity',min:0,max:100,step:5,fmt:v=>v+'%',sub:'Scales particle bursts from spells'},
+  {t:'seg',k:'fps',label:'Frame-rate cap',opts:[[0,'Off'],[30,'30'],[45,'45'],[60,'60']],note:'A cap saves battery on phones.'},
+  {t:'sw',k:'showFps',label:'Show FPS and ping'}],
+ aud:[
+  {t:'rng',k:'master',label:'Master volume',min:0,max:100,step:5,fmt:v=>v+'%',on:()=>window.__setMaster&&window.__setMaster()},
+  {t:'rng',k:'sfx',label:'Effects volume',min:0,max:100,step:5,fmt:v=>v+'%'},
+  {t:'sw',k:'annOn',label:'Announcer voice',sub:'First blood, kills, turrets, dragons'},
+  {t:'rng',k:'ann',label:'Announcer volume',min:0,max:100,step:5,fmt:v=>v+'%'},
+  {t:'seg',k:'voice',label:'Announcer source',opts:[['auto','Auto'],['clips','Recorded'],['device','Device voice']],note:'Recorded clips work on every phone. Device voice speaks full names but some phones block it.'},
+  {t:'btn',label:'Test announcer',do:()=>{try{window.__ann_test&&window.__ann_test()}catch(e){}}}],
+ ui:[
+  {t:'rng',k:'hud',label:'HUD size',min:70,max:140,step:5,fmt:v=>v+'%',sub:'Scores, minimap and portrait'},
+  {t:'rng',k:'mm',label:'Minimap opacity',min:30,max:100,step:5,fmt:v=>v+'%'},
+  {t:'rng',k:'ctl',label:'Joystick and spell button size',min:70,max:140,step:5,fmt:v=>v+'%',touch:1},
+  {t:'sw',k:'rng',label:'Basic-attack range ring'},
+  {t:'sw',k:'dmg',label:'Damage and gold numbers'}]
+};
+const isTouch=()=>(typeof MOB!=='undefined'&&MOB)||('ontouchstart' in window);
+function build(){
+  const tb=document.getElementById('rsTabs');tb.innerHTML='';
+  for(const[k,l]of TABS){const b=document.createElement('button');b.textContent=l;b.className=k===tab?'on':'';b.onclick=()=>{tab=k;build()};tb.appendChild(b)}
+  const body=document.getElementById('rsBody');body.innerHTML='';
+  for(const r of ROWS[tab]){
+    const row=document.createElement('div');row.className='rsR';
+    if(r.t==='rng'){
+      row.innerHTML=`<div class="rsL"><span>${r.label}${r.sub?`<small>${r.sub}</small>`:''}</span><span class="rsV"></span></div><input type="range" min="${r.min}" max="${r.max}" step="${r.step}">`;
+      const inp=row.querySelector('input'),val=row.querySelector('.rsV');row.dataset.k=r.k;
+      const upd=()=>{val.textContent=r.fmt(+SET[r.k]);inp.value=SET[r.k];inp.style.setProperty('--p',((SET[r.k]-r.min)/(r.max-r.min)*100)+'%')};upd();row._upd=upd;
+      inp.oninput=()=>{SET[r.k]=+inp.value;if(r.k==='pitch'||r.k==='dist'||r.k==='fov')SET.cam='custom';upd();r.on&&r.on(SET[r.k]);applyUI();syncSegs()};
+      inp.onchange=()=>{SET.save()};
+    }else if(r.t==='sw'){
+      row.innerHTML=`<div class="rsL"><span>${r.label}${r.sub?`<small>${r.sub}</small>`:''}</span><div class="rsSw" role="switch"></div></div>`;
+      const sw=row.querySelector('.rsSw');const upd=()=>sw.classList.toggle('on',!!SET[r.k]);upd();row._upd=upd;
+      sw.onclick=()=>{SET[r.k]=!SET[r.k];SET.save();upd();applyUI()};
+    }else if(r.t==='seg'){
+      row.innerHTML=`<div class="rsL"><span>${r.label}</span></div><div class="rsSeg"></div>${r.note?`<div class="rsNote">${r.note}</div>`:''}`;
+      const seg=row.querySelector('.rsSeg');row.dataset.k=r.k;
+      const upd=()=>{[...seg.children].forEach((b,i)=>b.classList.toggle('on',String(r.opts[i][0])===String(SET[r.k])))};
+      r.opts.forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{if(r.k==='cam')setCamPreset(v);else{SET[r.k]=typeof SET.DEF[r.k]==='number'?+v:v;SET.save();r.on&&r.on(v);upd()}};seg.appendChild(b)});upd();row._upd=upd;
+    }else if(r.t==='btn'){
+      row.innerHTML=`<div class="rsSeg"><button>${r.label}</button></div>`;row.querySelector('button').onclick=r.do;
+    }
+    body.appendChild(row)}
+}
+function syncSegs(){document.querySelectorAll('#rsBody .rsR').forEach(r=>r._upd&&r._upd())}
+function syncUI(){if(ov.classList.contains('on'))syncSegs()}
+function open(){build();ov.classList.add('on');try{if(typeof tone==='function')0}catch(e){}}
+function close(){ov.classList.remove('on');SET.save()}
+document.getElementById('rsX').onclick=close;document.getElementById('rsDone').onclick=close;
+ov.addEventListener('pointerdown',e=>{if(e.target===ov)close()});
+document.getElementById('rsReset').onclick=()=>{for(const k in SET.DEF)SET[k]=SET.DEF[k];SET.save();applyAll();build()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('on'))close()});
+// stop gameplay input while the panel is open (panel sits above the game)
+['touchstart','touchmove','touchend','mousedown','wheel'].forEach(n=>ov.addEventListener(n,e=>e.stopPropagation(),{passive:true}));
+
+// gear buttons: in game (next to the HUD icon row) and in the lobby
+function mkBtn(){const b=document.createElement('button');b.type='button';b.id='rsBtn';b.title='Settings';b.setAttribute('aria-label','Settings');b.innerHTML=GEAR;
+  const go=e=>{e.preventDefault();e.stopPropagation();open()};b.addEventListener('click',go);b.addEventListener('touchstart',e=>{e.stopPropagation()},{passive:true});return b}
+const gearLobby=mkBtn();gearLobby.id='rsBtnL';gearLobby.style.cssText='position:fixed;top:10px;right:10px;z-index:60';document.body.appendChild(gearLobby);
+(function(){const ico=document.getElementById('ico');if(!ico)return;const g=document.createElement('div');g.className='tbtn';g.id='bset';g.title='Settings';g.setAttribute('aria-label','Settings');g.innerHTML=GEAR.replace('<svg','<svg style="width:55%;height:55%;fill:none;stroke:#e8dcb8;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round"');
+  const go=e=>{e.preventDefault();e.stopPropagation();open()};g.addEventListener('click',go);g.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();open()},{passive:false});ico.appendChild(g)})();
+// the lobby gear hides while a match is running (the HUD one takes over)
+setInterval(()=>{const inG=typeof inGame!=='undefined'&&inGame;gearLobby.style.display=inG?'none':'flex'},400);
+
+// announcer test button
+window.__ann_test=()=>{try{say('first blood')}catch(e){}};
+
+applyAll();
+setTimeout(applyAll,2500);   // re-apply once the world has been built (tree density, pixel ratio)
+addEventListener('resize',()=>{setTimeout(applyQuality,50)});
+
 })();
 
 </script></body></html>
