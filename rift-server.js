@@ -147,7 +147,11 @@ function dRiv(t) { const P = RCP, n = P.length; if (t <= P[0][0] || t >= P[n - 1
   const t0 = P[i][0], d0 = P[i][1], t1 = P[i + 1][0], d1 = P[i + 1][1], m0 = i > 0 ? (d1 - P[i - 1][1]) / (t1 - P[i - 1][0]) : (d1 - d0) / (t1 - t0), m1 = i + 2 < n ? (P[i + 2][1] - d0) / (P[i + 2][0] - t0) : (d1 - d0) / (t1 - t0);
   const h = t1 - t0, s = (t - t0) / h, s2 = s * s, s3 = s2 * s; return (2 * s3 - 3 * s2 + 1) * d0 + (s3 - 2 * s2 + s) * h * m0 + (-2 * s3 + 3 * s2) * d1 + (s3 - s2) * h * m1; }
 function hwRiv(t) { const a = Math.abs(t) - 63.6; return (10.2 + 2.4 * Math.sin(t * .03 + .5) + 1.3 * Math.sin(t * .073 + 1.3)) * (1 - .38 * Math.exp(-a * a / 420)) * (1.55 - .55 * Math.exp(-a * a / 600)); }
-const riverGap = (x, z) => { const t = (x + z) / SQ2, p = (x - z) / SQ2; return Math.abs(p - dRiv(t)) - hwRiv(t); };   // <0 = in the water
+const RCL = []; for (let t = -222; t <= 222; t += 2) { const d = dRiv(t); RCL.push([(t + d) / SQ2, (t - d) / SQ2, hwRiv(t)]); }
+// true (euclidean) distance to the meandering centreline minus half-width: identical to what the client draws (rd - hw), so the cliff you see is the wall you hit. <0 = in the water
+const riverGap = (x, z) => { const t0 = (x + z) / SQ2, i0 = Math.max(0, Math.floor((t0 + 222) / 2) - 24), i1 = Math.min(RCL.length - 2, i0 + 50); let best = 1e9, bw = 10;
+  for (let i = i0; i <= i1; i++) { const a = RCL[i], b = RCL[i + 1], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz; let u = ((x - a[0]) * vx + (z - a[1]) * vz) / l2; u = u < 0 ? 0 : u > 1 ? 1 : u; const dx = x - a[0] - vx * u, dz = z - a[1] - vz * u, d = dx * dx + dz * dz; if (d < best) { best = d; bw = a[2] + (b[2] - a[2]) * u; } }
+  return Math.sqrt(best) - bw; };
 const ROCKS = [];
 (function buildMap() {
   for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const x = i * CS - GO + 1, z = j * CS - GO + 1; if (Math.abs(x) > 146 || Math.abs(z) > 146) grid[j * GN + i] = 1; }
@@ -173,7 +177,7 @@ const ROCKS = [];
     if (i >= 0 && j >= 0 && i < GN && j < GN && hyp(i * CS - GO + 1 - x, j * CS - GO + 1 - z) < r + .6) grid[j * GN + i] = 1;
 })();
 const BUSHES = (() => { const a = [], seen = new Set(); for (const [x, z, r] of BUSH_HALF) for (const f of [p => p, neg, ref2, p => neg(ref2(p))]) { const q = f([x, z]), k = Math.round(q[0]) + ',' + Math.round(q[1]); if (!seen.has(k)) { seen.add(k); a.push([q[0], q[1], r]); } } return a; })();
-const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (const [kk, p] of [[k, [x, z]], [CAMP_MIR[k], ref2([x, z])]]) { a.push([kk, p[0], p[1]]); a.push([kk, -p[0], -p[1]]); } a.push(['dragon', 45, 45], ['drovalt', -45, -45]); return a; })();
+const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (const [kk, p] of [[k, [x, z]], [CAMP_MIR[k], ref2([x, z])]]) { a.push([kk, p[0], p[1]]); a.push([kk, -p[0], -p[1]]); } a.push(['dragon', 49.3, 40.7], ['drovalt', -49.3, -40.7]); return a; })();
 // ---- hiding groves: dense trees / stone clusters in the jungle (type 1 = trees, 2 = stones). Units inside are hidden unless the enemy has an ally nearby/inside. ----
 (function buildGroves() {
   let a = 424242; const rn = () => (a = (a * 16807) % 2147483647) / 2147483647, mk = [p => p, neg, ref2, p => neg(ref2(p))], list = [];
@@ -193,7 +197,7 @@ const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (con
 })();
 // ---- river-bank stone hideouts: mirrored on both sides of the river and both halves of the map ----
 (function riverStones() {
-  const mk = [p => p, neg], spots = [[34, 1, 6.2], [34, -1, 6.2], [98, 1, 6.6], [98, -1, 6.6], [130, 1, 6], [130, -1, 6]];
+  const mk = [p => p, neg], spots = [[50, -1, 6.2], [78, -1, 6.4], [128, 1, 6], [128, -1, 6]];
   for (const [t, side, r] of spots) {
     const d = dRiv(t), off = hwRiv(t) + r + 3.2, cx = (t + d) / SQ2 + side * off / SQ2, cz = (t - d) / SQ2 - side * off / SQ2, imgs = mk.map(f => f([cx, cz])); let bad = false;
     for (const [px, pz] of imgs) {
@@ -206,10 +210,14 @@ const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (con
   }
 })();
 // ---- river chasm: the river sits in a gorge. You cannot walk into it except over ramps (lane crossings, objective pits, a few wide jungle slopes); Wind Blink can leap it ----
-const RAMP_T = [[0, 16], [32, 7], [-32, 7], [63.6, 14], [-63.6, 14], [100, 8], [-100, 8], [158, 22], [-158, 22]];
-const inRamp = (x, z) => { const t = (x + z) / SQ2; for (const [c, w] of RAMP_T) if (Math.abs(t - c) < w) return true; for (const poly of Object.values(LANES)) if (distPoly(x, z, poly) < LANE_W / 2 + 4) return true; return false; };
+const RAMP_T = [[0, 16], [33, 10], [-33, 10], [99, 10], [-99, 10], [158, 22], [-158, 22]];   // wide slopes sit BESIDE the objective pits (t=±63.6), never through them
+const inRamp = (x, z) => { const t = (x + z) / SQ2; for (const [c, w] of RAMP_T) if (Math.abs(t - c) < w - 1.5) return true; for (const poly of Object.values(LANES)) if (distPoly(x, z, poly) < LANE_W / 2 + 2.5) return true; return false; };   // kept a little INSIDE the drawn slope so you never walk onto a visible drop
+const BAYS = () => CAMPS.filter(c => c[0] === 'dragon' || c[0] === 'drovalt');
+// gentle shore beside each nest: the opening of the arc slopes down to shallow water (a dead-end beach, NOT a crossing)
+function inBay(x, z) { for (const c of BAYS()) { const d = hyp(x - c[1], z - c[2]); if (d > 14.5) continue; const p = (c[1] - c[2]) / SQ2, t = (c[1] + c[2]) / SQ2, s = Math.sign(dRiv(t) - p) || 1; let a = Math.atan2(c[2] - c[2] + (z - c[2]), x - c[1]) - Math.atan2(-s, s); a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a > .8) continue;
+    const t2 = (x + z) / SQ2, hw = hwRiv(t2); if (riverGap(x, z) > -.2 * hw) return true; } return false; }
 (function buildChasm() {
-  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const k = j * GN + i; if (grid[k]) continue; const x = i * CS - GO + 1, z = j * CS - GO + 1; if (riverGap(x, z) < 0 && !inRamp(x, z)) grid[k] = 2; }
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const k = j * GN + i; if (grid[k]) continue; const x = i * CS - GO + 1, z = j * CS - GO + 1; if (riverGap(x, z) < 2.4 && !inRamp(x, z) && !inBay(x, z)) grid[k] = 2; }
   for (let i = BUSHES.length - 1; i >= 0; i--) if (blockedAt(BUSHES[i][0], BUSHES[i][1])) BUSHES.splice(i, 1);
 })();
 // walking helpers
