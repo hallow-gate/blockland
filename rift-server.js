@@ -141,6 +141,13 @@ const blockedCell = (i, j) => i < 0 || j < 0 || i >= GN || j >= GN || grid[j * G
 const blockedAt = (x, z) => blockedCell(cellOf(x), cellOf(z));
 function distSeg(px, pz, ax, az, bx, bz) { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz; let t = l2 ? ((px - ax) * vx + (pz - az) * vz) / l2 : 0; t = clamp(t, 0, 1); return hyp(px - ax - vx * t, pz - az - vz * t); }
 function distPoly(px, pz, poly) { let d = 1e9; for (let i = 0; i < poly.length - 1; i++) d = Math.min(d, distSeg(px, pz, poly[i][0], poly[i][1], poly[i + 1][0], poly[i + 1][1])); return d; }
+// river model (mirrors the client's centerline) – used to keep lane-side rocks out of the water and to place bank hideouts
+const SQ2 = Math.SQRT2, RCP = [[-222, 0], [-190, -6], [-158.4, 0], [-128, -9], [-96, -4], [-63.6, 15], [-32, 8], [0, 0], [32, -8], [63.6, -15], [96, 4], [128, 9], [158.4, 0], [190, 6], [222, 0]];
+function dRiv(t) { const P = RCP, n = P.length; if (t <= P[0][0] || t >= P[n - 1][0]) return 0; let i = 0; while (t > P[i + 1][0]) i++;
+  const t0 = P[i][0], d0 = P[i][1], t1 = P[i + 1][0], d1 = P[i + 1][1], m0 = i > 0 ? (d1 - P[i - 1][1]) / (t1 - P[i - 1][0]) : (d1 - d0) / (t1 - t0), m1 = i + 2 < n ? (P[i + 2][1] - d0) / (P[i + 2][0] - t0) : (d1 - d0) / (t1 - t0);
+  const h = t1 - t0, s = (t - t0) / h, s2 = s * s, s3 = s2 * s; return (2 * s3 - 3 * s2 + 1) * d0 + (s3 - 2 * s2 + s) * h * m0 + (-2 * s3 + 3 * s2) * d1 + (s3 - s2) * h * m1; }
+function hwRiv(t) { const a = Math.abs(t) - 63.6; return (10.2 + 2.4 * Math.sin(t * .03 + .5) + 1.3 * Math.sin(t * .073 + 1.3)) * (1 - .38 * Math.exp(-a * a / 420)) * (1.55 - .55 * Math.exp(-a * a / 600)); }
+const riverGap = (x, z) => { const t = (x + z) / SQ2, p = (x - z) / SQ2; return Math.abs(p - dRiv(t)) - hwRiv(t); };   // <0 = in the water
 const ROCKS = [];
 (function buildMap() {
   for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const x = i * CS - GO + 1, z = j * CS - GO + 1; if (Math.abs(x) > 146 || Math.abs(z) > 146) grid[j * GN + i] = 1; }
@@ -155,7 +162,7 @@ const ROCKS = [];
           const x = px - dz * half * side, z = pz + dx * half * side;
           if (hyp(x - NEX[0][0], z - NEX[0][1]) < 38 || hyp(x - NEX[1][0], z - NEX[1][1]) < 38) continue;
           let bad = false; for (const [o, p2] of Object.entries(LANES)) if (o !== ln && distPoly(x, z, p2) < LANE_W / 2 + 3.5) bad = true;
-          if (bad || Math.abs(x) > 143 || Math.abs(z) > 143) continue;
+          if (bad || Math.abs(x) > 143 || Math.abs(z) > 143 || riverGap(x, z) < 4.5) continue;
 
                   ROCKS.push([r1(x), r1(z), r1(3.1 + ((k * 7 + side * 3) % 5) * .16)]);
         }
@@ -182,6 +189,20 @@ const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (con
     }
     if (bad) continue; n++;
     for (const [px, pz] of imgs) BUSHES.push([Math.round(px), Math.round(pz), Math.round(r * 10) / 10, type]);
+  }
+})();
+// ---- river-bank stone hideouts: mirrored on both sides of the river and both halves of the map ----
+(function riverStones() {
+  const mk = [p => p, neg, ref2, p => neg(ref2(p))], spots = [[34, 1, 6.2], [98, 1, 6.6], [130, -1, 6]];
+  for (const [t, side, r] of spots) {
+    const d = dRiv(t), off = hwRiv(t) + r + 3.2, cx = (t + d) / SQ2 + side * off / SQ2, cz = (t - d) / SQ2 - side * off / SQ2, imgs = mk.map(f => f([cx, cz])); let bad = false;
+    for (const [px, pz] of imgs) {
+      if (hyp(px - NEX[0][0], pz - NEX[0][1]) < 40 || hyp(px - NEX[1][0], pz - NEX[1][1]) < 40 || Math.abs(px) > 138 || Math.abs(pz) > 138) bad = true;
+      for (const poly of Object.values(LANES)) if (distPoly(px, pz, poly) < LANE_W / 2 + r + 2) bad = true;
+      for (const c of CAMPS) if (hyp(px - c[1], pz - c[2]) < r + 8) bad = true;
+    }
+    if (bad) { console.log('river stones skipped', t, side); continue; }
+    for (const [px, pz] of imgs) BUSHES.push([Math.round(px), Math.round(pz), r, 2]);
   }
 })();
 // walking helpers
@@ -258,7 +279,7 @@ class Game {
       b.maxhp = b.hp = k === 'i' ? 2500 : tier === 0 ? 2800 : tier === 1 ? 3000 : tier === 2 ? 3200 : 2400; b.r = k === 'i' ? 3 : 2.6; this.blds.push(b);
     }
     for (const team of [0, 1]) { const p = NEX[team]; this.blds.push({ id: this.nid++, kind: 'n', team, lane: 'nex', tier: 9, x: p[0], z: p[1], alive: true, hp: 14000, maxhp: 14000, ar: 95, mr: 95, r: 4.5 }); }
-    for (const b of this.blds) { b.range = 16; b.dmg = b.kind === 't' ? 125 : 0; }
+    for (const b of this.blds) { const nx = b.kind === 't' && b.lane === 'nex'; b.range = nx ? 23 : 17.5; b.dmg = b.kind !== 't' ? 0 : nx ? 240 : 160; }
     for (let i = 0; i < CAMPS.length; i++) { const [kind, x, z] = CAMPS[i]; this.camps.push({ kind, x, z, mons: [], respT: CAMP_FIRST[kind], id: i }); }
     for (const p of this.players.values()) { this.heroes.push(p.hero); if (p.hero && p.hero.id >= this.nid) this.nid = p.hero.id + 1; }   // FIX: never hand out an id a returning human hero already owns
     for (const team of [0, 1]) for (let s = 0; s < 5; s++) if (!this.heroes.some(h => h.team === team && h.slot === s)) this.heroes.push(this.mkHero(team, s, Math.floor(Math.random() * CH.length), 'Bot ' + CH[0].n, true));
@@ -729,7 +750,7 @@ class Game {
     }
     b.tg = tg ? tg.id : 0;
     if (tg && b.atkT <= 0) {
-      b.atkT = 1.15; b.stk = Math.min(3, b.stk + 1); const dm = b.dmg * (tg.cls === 'h' ? 1 + .3 * (b.stk - 1) : tg.cls === 'm' ? (tg.kd === 2 ? .6 : 1.4) : 1) * (1 + this.t / 2400), tgt = tg;
+      b.atkT = 1.15; b.stk = Math.min(3, b.stk + 1); const dm = b.dmg * (tg.cls === 'h' ? 1 + .3 * (b.stk - 1) : tg.cls === 'm' ? (tg.kd === 2 ? (b.lane === 'nex' ? 1.2 : .6) : (b.lane === 'nex' ? 2.8 : 1.5)) : 1) * (1 + this.t / 2400), tgt = tg;
       this.emit({ k: 'tat', a: b.id, b: tg.id, s: b.stk, tm: b.team, x: r1(b.x), z: r1(b.z), tx: r1(tg.x), tz: r1(tg.z) }, b.x, b.z, b.team);
       this.q.push({ t: this.t + hyp(tg.x - b.x, tg.z - b.z) / 40, fn: () => { if (tgt.hp > 0 && !tgt.dead && b.alive) this.dealDmg(b, tgt, dm, 'p'); } });
     }
