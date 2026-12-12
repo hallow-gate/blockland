@@ -138,8 +138,12 @@ const BUSH_HALF = [[-55, -30, 5], [-92, 45, 6], [-30, 10, 4.5], [-14, -14, 4]];
 const GN = 150, CS = 2, GO = 150, grid = new Uint8Array(GN * GN);
 const cellOf = v => Math.floor((v + GO) / CS);
 const blockedCell = (i, j) => i < 0 || j < 0 || i >= GN || j >= GN || grid[j * GN + i] > 0;
-// chasm cells (2) are re-tested at the exact point, so the walkable stairs end exactly where the drawn stairs end (no invisible walls, no walking off a visible drop)
-const blockedAt = (x, z) => { const i = cellOf(x), j = cellOf(z); if (!blockedCell(i, j)) return false; if (grid[j * GN + i] === 2 && (inRamp(x, z) || inBay(x, z) || riverGap(x, z) >= 2.4)) return false; return true; };
+// Cliff wall (cells = 2): ONLY the drawn cliff face is solid, not the whole gorge. The wall runs from the foot of the cliff (rdn .8 -> riverGap = -.2*hw, where the
+// client's river bed starts to climb) up to just past the drawn rim. The river bed inside it is open ground, so once you are down on a ramp / stair / bay you can wade
+// along the river from lane to lane; the wall only opens at ramps, lane crossings and the objective bays. Cells of the wall are re-tested at the exact point.
+const CLIFF_OUT = .6, CLIFF_PAD = 1.5;   // rim margin; extra cell-size padding used only when marking the coarse grid
+let inCliff = (x, z) => { const g = riverGap(x, z); return g < CLIFF_OUT && g > -.2 * RG_HW; };
+const blockedAt = (x, z) => { const i = cellOf(x), j = cellOf(z); if (!blockedCell(i, j)) return false; if (grid[j * GN + i] === 2 && (!inCliff(x, z) || inRamp(x, z) || inBay(x, z))) return false; return true; };
 function distSeg(px, pz, ax, az, bx, bz) { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz; let t = l2 ? ((px - ax) * vx + (pz - az) * vz) / l2 : 0; t = clamp(t, 0, 1); return hyp(px - ax - vx * t, pz - az - vz * t); }
 function distPoly(px, pz, poly) { let d = 1e9; for (let i = 0; i < poly.length - 1; i++) d = Math.min(d, distSeg(px, pz, poly[i][0], poly[i][1], poly[i + 1][0], poly[i + 1][1])); return d; }
 // river model (mirrors the client's centerline) – used to keep lane-side rocks out of the water and to place bank hideouts
@@ -150,9 +154,10 @@ function dRiv(t) { const P = RCP, n = P.length; if (t <= P[0][0] || t >= P[n - 1
 function hwRiv(t) { const a = Math.abs(t) - 63.6; return (10.2 + 2.4 * Math.sin(t * .03 + .5) + 1.3 * Math.sin(t * .073 + 1.3)) * (1 - .38 * Math.exp(-a * a / 420)) * (1.55 - .55 * Math.exp(-a * a / 600)); }
 const RCL = []; for (let t = -222; t <= 222; t += 2) { const d = dRiv(t); RCL.push([(t + d) / SQ2, (t - d) / SQ2, hwRiv(t)]); }
 // true (euclidean) distance to the meandering centreline minus half-width: identical to what the client draws (rd - hw), so the cliff you see is the wall you hit. <0 = in the water
+let RG_HW = 10;   // half-width at the centreline point riverGap() last measured against
 const riverGap = (x, z) => { const t0 = (x + z) / SQ2, i0 = Math.max(0, Math.floor((t0 + 222) / 2) - 24), i1 = Math.min(RCL.length - 2, i0 + 50); let best = 1e9, bw = 10;
   for (let i = i0; i <= i1; i++) { const a = RCL[i], b = RCL[i + 1], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz; let u = ((x - a[0]) * vx + (z - a[1]) * vz) / l2; u = u < 0 ? 0 : u > 1 ? 1 : u; const dx = x - a[0] - vx * u, dz = z - a[1] - vz * u, d = dx * dx + dz * dz; if (d < best) { best = d; bw = a[2] + (b[2] - a[2]) * u; } }
-  return Math.sqrt(best) - bw; };
+  RG_HW = bw; return Math.sqrt(best) - bw; };
 const ROCKS = [];
 (function buildMap() {
   for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const x = i * CS - GO + 1, z = j * CS - GO + 1; if (Math.abs(x) > 146 || Math.abs(z) > 146) grid[j * GN + i] = 1; }
@@ -210,7 +215,7 @@ const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (con
     for (const [px, pz] of imgs) BUSHES.push([Math.round(px), Math.round(pz), r, ty]);
   }
 })();
-// ---- river chasm: the river sits in a gorge. You cannot walk into it except over ramps (lane crossings, objective pits, a few wide jungle slopes); Wind Blink can leap it ----
+// ---- river gorge: you can only get down to the river over ramps (lane crossings, objective bays, a few wide jungle slopes), but once down there the river bed is walkable end to end; Wind Blink can leap the cliff ----
 const RAMP_T = [[0, 11], [33, 7.5], [-33, 7.5], [99, 7.5], [-99, 7.5], [128, 7.5], [-128, 7.5], [158, 13], [-158, 13]];   // wide slopes sit BESIDE the objective pits (t=±63.6), never through them
 const inRamp = (x, z) => { const t = (x + z) / SQ2; for (const [c, w] of RAMP_T) if (Math.abs(t - c) < w - .8) return true; for (const poly of Object.values(LANES)) if (distPoly(x, z, poly) < LANE_W / 2 + 1.5) return true; return false; };   // kept a little INSIDE the drawn slope so you never walk onto a visible drop
 const BAYS = () => CAMPS.filter(c => c[0] === 'dragon' || c[0] === 'drovalt');
@@ -218,7 +223,7 @@ const BAYS = () => CAMPS.filter(c => c[0] === 'dragon' || c[0] === 'drovalt');
 function inBay(x, z) { for (const c of BAYS()) { const d = hyp(x - c[1], z - c[2]); if (d > 14.5) continue; const p = (c[1] - c[2]) / SQ2, t = (c[1] + c[2]) / SQ2, s = Math.sign(dRiv(t) - p) || 1; let a = Math.atan2(c[2] - c[2] + (z - c[2]), x - c[1]) - Math.atan2(-s, s); a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a > .8) continue;
     const t2 = (x + z) / SQ2, hw = hwRiv(t2); if (riverGap(x, z) > -.2 * hw) return true; } return false; }
 (function buildChasm() {
-  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const k = j * GN + i; if (grid[k]) continue; const x = i * CS - GO + 1, z = j * CS - GO + 1; if (riverGap(x, z) < 2.4 && !inRamp(x, z) && !inBay(x, z)) grid[k] = 2; }
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const k = j * GN + i; if (grid[k]) continue; const x = i * CS - GO + 1, z = j * CS - GO + 1; { const g = riverGap(x, z); if (g < CLIFF_OUT + CLIFF_PAD && g > -.2 * RG_HW - CLIFF_PAD && !inRamp(x, z) && !inBay(x, z)) grid[k] = 2; } }
   for (let i = BUSHES.length - 1; i >= 0; i--) if (blockedAt(BUSHES[i][0], BUSHES[i][1])) BUSHES.splice(i, 1);
 })();
 // walking helpers
