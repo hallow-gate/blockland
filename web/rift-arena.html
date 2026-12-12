@@ -1684,6 +1684,8 @@ function HF(x,z){if(!T2.ok)return 0;const N=T2.N,S=T2.S,fx=(x-T2.x0)/S*(N-1),fz=
 window.HF=HF;
 function biomeAt(x,z){const p=(x-z)/SQ2-dRiv((x+z)/SQ2);return Math.tanh(p/9)}   // -1 radiant .. +1 dire
 function liftInst(im,dy){const m=new THREE.Matrix4(),e=m.elements;for(let i=0;i<im.count;i++){im.getMatrixAt(i,m);e[13]+=HF(e[12],e[14])+(dy||0);im.setMatrixAt(i,m)}im.instanceMatrix.needsUpdate=true;return im}
+const RAMPT=[[0,16],[32,7],[-32,7],[63.6,14],[-63.6,14],[100,8],[-100,8],[158,22],[-158,22]];
+function rampW(x,z,dl){const t=(x+z)/SQ2;let w=1-sstep(10,15,dl);for(const[c,h]of RAMPT)w=Math.max(w,1-sstep(h-3,h+2,Math.abs(t-c)));return w}
 function terrain2(){const _t0=performance.now();
   const MOBL=!!MOB,N=MOBL?181:241,S=400,x0=-S/2,cell=S/(N-1);T2.N=N;T2.S=S;T2.x0=x0;
   let rs=20260101;const R=()=>(rs=(rs*16807)%2147483647)/2147483647;
@@ -1722,7 +1724,7 @@ function terrain2(){const _t0=performance.now();
     let hb=0;for(const c of NEXC){const d=Math.hypot(x-c[0],z-c[1]),lw=1-sstep(8,15,dl),wd=5+9*lw;hb=Math.max(hb,B*(1-sstep(42,42+wd,d)))}
     let h=Math.max(hj,hb)+platH(x,z,sstep);
     // river trench with sloped banks (lerps plateau down to the bed)
-    const dep=.03+1.12*sstep(5,14,dl),bed=-dep*(1-sstep(.35,1.1,rdn)),m=1-sstep(.95,1.7,rdn);h=h*(1-m)+bed*m+(m>0?0:0);
+    const dep=.03+1.12*sstep(5,14,dl),rw=rampW(x,z,dl),bedS=-dep*(1-sstep(.35,1.1,rdn)),bedC=-3.6*(1-sstep(.3,1.0,rdn)),bed=bedC*(1-rw)+bedS*rw,mS=1-sstep(.95,1.7,rdn),mC=1-sstep(.97,1.06,rdn),m=mC*(1-rw)+mS*rw;h=h*(1-m)+bed*m+(m>0?0:0);
     if(rdn>1.0&&rdn<1.6)h+=.18*Math.sin(rdn*7+x*.2)*(1-sstep(1.0,1.6,rdn));
     // objective pits (sunken arenas with a raised rim)
     for(const c of bigC){const d=Math.hypot(x-c[1],z-c[2]);const pit=1-sstep(7.2,11.2,d);h=h*(1-pit)+(-1.45)*pit;h+=.55*Math.exp(-Math.pow((d-12.4)/1.5,2))*(1-m)}
@@ -1738,6 +1740,7 @@ function terrain2(){const _t0=performance.now();
   // slopes -> cliff weight, AO from curvature, final splat + macro colour
   const idx=(i,j)=>Math.min(N-1,Math.max(0,j))*N+Math.min(N-1,Math.max(0,i));
   const colA=new Float32Array(N*N*3);
+  const RZ=new Float32Array(N*N);
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i,x=x0+i*cell,z=x0+j*cell;
     const gx=(H[idx(i+1,j)]-H[idx(i-1,j)])/(2*cell),gz=(H[idx(i,j+1)]-H[idx(i,j-1)])/(2*cell),sl=Math.hypot(gx,gz);
     const lap=(H[idx(i+1,j)]+H[idx(i-1,j)]+H[idx(i,j+1)]+H[idx(i,j-1)])/4-H[k];
@@ -1745,6 +1748,7 @@ function terrain2(){const _t0=performance.now();
     const inRiv=1-sstep(.8,1.05,rdn),bank=sstep(.9,1.05,rdn)*(1-sstep(1.15,1.7,rdn));
     let wm=(1-dire)*(1-pm)*(1-cl),wr=dire*(1-pm)*(1-cl),wp=pm*(1-cl),wc=cl;
     wr=wr*(1-inRiv)+inRiv;wm*=(1-inRiv);wp*=(1-inRiv);wc*=(1-inRiv*.7);
+    const rzn=rampW(x,z,DL[k])*(1-sstep(1.2,1.7,rdn))*sstep(.1,.5,rdn);if(rzn>0){wm*=(1-rzn);wr*=(1-rzn);wc*=(1-rzn);wp=wp*(1-rzn)+rzn}RZ[k]=rzn;
     SP[k*4]=wm;SP[k*4+1]=wr;SP[k*4+2]=wp;SP[k*4+3]=wc;
     // macro colour variation
     const n1=fbm(x*.03,z*.03,2),n2=fbm(x*.09,z*.09,6);let tr=.86+n1*.3+(n2-.5)*.14,tg=tr,tb=tr;
@@ -1754,6 +1758,8 @@ function terrain2(){const _t0=performance.now();
     if(inRiv>0){const b=inRiv;tr=tr*(1-b)+.2*b;tg=tg*(1-b)+.4*b;tb=tb*(1-b)+.34*b}
     if(bank>0){tr=tr*(1-.35*bank)+.78*.35*bank;tg=tg*(1-.35*bank)+.66*.35*bank;tb=tb*(1-.35*bank)+.44*.35*bank}
     if(pm>.2){const f=pm*.55;tr=tr*(1-f)+(.95-.3*dire)*f;tg=tg*(1-f)+(.82-.3*dire)*f;tb=tb*(1-f)+(.66-.26*dire)*f}
+    if(RZ[k]>.05){const f=RZ[k]*.7;tr=tr*(1-f)+1.12*f;tg=tg*(1-f)+.92*f;tb=tb*(1-f)+.6*f}
+    else if(rdn>.9&&rdn<1.25&&rampW(x,z,DL[k])<.2){const f=.55*(1-Math.abs(rdn-1.05)/.2);if(f>0){tr=tr*(1-f)+.8*f;tg=tg*(1-f)+.78*f;tb=tb*(1-f)+.72*f}}
     colA[k*3]=tr;colA[k*3+1]=tg;colA[k*3+2]=tb}
   T2.H=H;T2.ok=true;T2.PM=PM;T2.DL=DL;T2.RDN=RDN;
   // --- terrain mesh ---
@@ -5925,7 +5931,7 @@ function lfAfter(){this.matrixWorld.elements[13]=this.userData.y0}
 function lfY(o,e){if(typeof T2==='undefined'||!T2.ok)return 0;const x=e[12],z=e[14],c0=Math.hypot(e[0],e[1],e[2]),c1=Math.hypot(e[4],e[5],e[6]),c2=Math.hypot(e[8],e[9],e[10]);
   const flat=(c2>0&&Math.abs(e[9])/c2>.85)||(c1>0&&c1<c0*.3&&Math.abs(e[5])/c1>.85);let y=HF(x,z);
   if(flat&&c0>1.2){const r=Math.min(c0,16);for(let i=0;i<8;i++){const a=i*.7854;y=Math.max(y,HF(x+Math.cos(a)*r*.95,z+Math.sin(a)*r*.95));if(i<4)y=Math.max(y,HF(x+Math.cos(a*2)*r*.5,z+Math.sin(a*2)*r*.5))}}
-  return y+.04}
+  return Math.max(y,.0)+.1}   // never below the river surface (water is drawn after opaque effects and would hide them)
 function lfHook(w){w.traverse(o=>{if(o.userData.lf)return;if(o.isMesh||o.isPoints||o.isLine||o.isSprite){o.userData.lf=1;o.onBeforeRender=lfBefore;o.onAfterRender=lfAfter}})}
 
 
