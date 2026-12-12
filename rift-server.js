@@ -47,7 +47,7 @@ const SPELLS = [
   { n: 'Arcane Trap', ic: '🪤', k: 'trap', cd: 10, mp: 50, rng: 24, r: 3.4, arm: 1, life: 30, dmg: [45, 10], ap: .4, ty: 'm', root: 2, col: 0xc070ff, d: 'Hidden rune. Roots the first foe who steps on it.', lv: 1 },
   { n: 'Thunder', ic: '⚡', k: 'circle', cd: 8, mp: 60, rng: 30, r: 4.5, delay: 1, echo: .45, dmg: [85, 18], ap: .7, ty: 'm', stun: .4, col: 0xfff060, d: 'Lightning strikes a chosen spot after a short delay.', lv: 1 },
   { n: 'Frost Shards', ic: '❄️', k: 'line', cd: 6, mp: 46, rng: 22, w: .9, spd: 42, cnt: 3, spread: .13, splash: 2.2, dmg: [26, 6], ap: .3, ty: 'm', slow: [25, 1.5], col: 0xbdf0ff, d: 'A fan of three icy shards.', lv: 1 },
-  { n: 'Wind Blink', ic: '🌀', k: 'flash', cd: 12, mp: 40, dist: 14, land: { r: 5.5, dmg: [24, 5], ap: .25, kb: 5, slow: [25, 1.2] }, col: 0x9affd0, d: 'Blink forward. Stops at walls.', lv: 1 },
+  { n: 'Wind Blink', ic: '🌀', k: 'flash', cd: 12, mp: 40, dist: 14, land: { r: 5.5, dmg: [24, 5], ap: .25, kb: 5, slow: [25, 1.2] }, col: 0x9affd0, d: 'Blink forward and shock foes where you land. Stops at walls, but leaps river cliffs with extra range (the only way across besides the ramps).', lv: 1 },
   { n: 'Aegis', ic: '🛡️', k: 'shield', cd: 14, mp: 55, sh: [100, 20], ap: .6, dur: 4, share: 7, col: 0x8be4ff, d: 'Barrier that absorbs damage.', lv: 1 },
   { n: 'Gust', ic: '💨', k: 'line', cd: 7, mp: 36, rng: 20, w: 1.8, spd: 38, dmg: [18, 4], ap: .2, ty: 'm', kb: 9, splash: 3.2, splashKb: 1, col: 0xd8f8ff, d: 'Blast of wind that shoves foes back.', lv: 1 },
   { n: 'Meteor', ic: '☄️', k: 'circle', cd: 40, mp: 110, rng: 40, r: 8, delay: 1.6, echo: .4, dmg: [190, 35], ap: .9, ty: 'm', kb: 7, stun: .5, col: 0xff8a2a, d: 'Huge impact. Damages and knocks back. Unlocks at level 3.', lv: 3 },
@@ -137,7 +137,7 @@ const BUSH_HALF = [[-55, -30, 5], [-92, 45, 6], [-30, 10, 4.5], [-14, -14, 4]];
 // ---- static map build (shared by every room) ----
 const GN = 150, CS = 2, GO = 150, grid = new Uint8Array(GN * GN);
 const cellOf = v => Math.floor((v + GO) / CS);
-const blockedCell = (i, j) => i < 0 || j < 0 || i >= GN || j >= GN || grid[j * GN + i] === 1;
+const blockedCell = (i, j) => i < 0 || j < 0 || i >= GN || j >= GN || grid[j * GN + i] > 0;
 const blockedAt = (x, z) => blockedCell(cellOf(x), cellOf(z));
 function distSeg(px, pz, ax, az, bx, bz) { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz; let t = l2 ? ((px - ax) * vx + (pz - az) * vz) / l2 : 0; t = clamp(t, 0, 1); return hyp(px - ax - vx * t, pz - az - vz * t); }
 function distPoly(px, pz, poly) { let d = 1e9; for (let i = 0; i < poly.length - 1; i++) d = Math.min(d, distSeg(px, pz, poly[i][0], poly[i][1], poly[i + 1][0], poly[i + 1][1])); return d; }
@@ -193,7 +193,7 @@ const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (con
 })();
 // ---- river-bank stone hideouts: mirrored on both sides of the river and both halves of the map ----
 (function riverStones() {
-  const mk = [p => p, neg, ref2, p => neg(ref2(p))], spots = [[34, 1, 6.2], [98, 1, 6.6], [130, -1, 6]];
+  const mk = [p => p, neg], spots = [[34, 1, 6.2], [34, -1, 6.2], [98, 1, 6.6], [98, -1, 6.6], [130, 1, 6], [130, -1, 6]];
   for (const [t, side, r] of spots) {
     const d = dRiv(t), off = hwRiv(t) + r + 3.2, cx = (t + d) / SQ2 + side * off / SQ2, cz = (t - d) / SQ2 - side * off / SQ2, imgs = mk.map(f => f([cx, cz])); let bad = false;
     for (const [px, pz] of imgs) {
@@ -204,6 +204,13 @@ const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (con
     if (bad) { console.log('river stones skipped', t, side); continue; }
     for (const [px, pz] of imgs) BUSHES.push([Math.round(px), Math.round(pz), r, 2]);
   }
+})();
+// ---- river chasm: the river sits in a gorge. You cannot walk into it except over ramps (lane crossings, objective pits, a few wide jungle slopes); Wind Blink can leap it ----
+const RAMP_T = [[0, 16], [32, 7], [-32, 7], [63.6, 14], [-63.6, 14], [100, 8], [-100, 8], [158, 22], [-158, 22]];
+const inRamp = (x, z) => { const t = (x + z) / SQ2; for (const [c, w] of RAMP_T) if (Math.abs(t - c) < w) return true; for (const poly of Object.values(LANES)) if (distPoly(x, z, poly) < LANE_W / 2 + 4) return true; return false; };
+(function buildChasm() {
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const k = j * GN + i; if (grid[k]) continue; const x = i * CS - GO + 1, z = j * CS - GO + 1; if (riverGap(x, z) < 0 && !inRamp(x, z)) grid[k] = 2; }
+  for (let i = BUSHES.length - 1; i >= 0; i--) if (blockedAt(BUSHES[i][0], BUSHES[i][1])) BUSHES.splice(i, 1);
 })();
 // walking helpers
 function lineClear(ax, az, bx, bz) { const L = hyp(bx - ax, bz - az), n = Math.ceil(L / 1); for (let i = 1; i <= n; i++) { const t = i / n; if (blockedAt(ax + (bx - ax) * t, az + (bz - az) * t)) return false; } return true; }
@@ -474,7 +481,7 @@ class Game {
         this.bhs.push({ id: this.nid++, team: h.team, o: h, x, z, r: ab.r, core: ab.core, t0: this.t, until: this.t + ab.life + 1.2, life: ab.life, eD: ab.dEdge[0] + ab.dEdge[1] * L + ab.ap * h.ap, cD: ab.dCore[0] + ab.dCore[1] * L + ab.ap * h.ap, pE: ab.pctE, pC: ab.pctC, acc: 0 }); break;
       }
       case 'flash': {
-        let d = 0; while (d < ab.dist && !blockedAt(h.x + dx * (d + .6), h.z + dz * (d + .6))) d += .6; fx.fx = r1(h.x); fx.fz = r1(h.z); h.x += dx * d; h.z += dz * d; h.path = []; h.chase = 0; fx.ax = r1(h.x); fx.az = r1(h.z);
+        let d = 0, best = 0, maxd = ab.dist, leap = false; for (let q = .6; q <= maxd + 12; q += .6) { if (q > maxd && !leap) break; const gx = h.x + dx * q, gz = h.z + dz * q, c = grid[cellOf(gz) * GN + cellOf(gx)]; if (blockedAt(gx, gz) && c !== 2) break; if (c === 2) { leap = true; maxd = ab.dist + 11; } else if (q <= maxd) best = q; } d = best; fx.fx = r1(h.x); fx.fz = r1(h.z); h.x += dx * d; h.z += dz * d; h.path = []; h.chase = 0; fx.ax = r1(h.x); fx.az = r1(h.z);
         if (ab.land) { const ln = ab.land; this.applyArea(h, h.x, h.z, { dmg: ln.dmg, r: ln.r, kb: ln.kb, slow: ln.slow, ty: 'm' }, ln.dmg[0] + ln.dmg[1] * L + (ln.ap || 0) * h.ap); this.emit({ k: 'trg', x: r1(h.x), z: r1(h.z), r: ln.r, c: ab.col }, h.x, h.z); }
         break;
       }
