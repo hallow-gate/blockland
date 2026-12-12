@@ -143,7 +143,7 @@ const blockedCell = (i, j) => i < 0 || j < 0 || i >= GN || j >= GN || grid[j * G
 // along the river from lane to lane; the wall only opens at ramps, lane crossings and the objective bays. Cells of the wall are re-tested at the exact point.
 const CLIFF_OUT = .6, CLIFF_PAD = 1.5;   // rim margin; extra cell-size padding used only when marking the coarse grid
 let inCliff = (x, z) => { const g = riverGap(x, z); return g < CLIFF_OUT && g > -.2 * RG_HW; };
-const blockedAt = (x, z) => { const i = cellOf(x), j = cellOf(z); if (!blockedCell(i, j)) return false; if (grid[j * GN + i] === 2 && (!inCliff(x, z) || inRamp(x, z) || inBay(x, z))) return false; return true; };
+const blockedAt = (x, z) => { const i = cellOf(x), j = cellOf(z); if (!blockedCell(i, j)) return false; if (grid[j * GN + i] === 2 && !((inCliff(x, z) && !inRamp(x, z) && !inBay(x, z)) || inNestWall(x, z))) return false; return true; };
 function distSeg(px, pz, ax, az, bx, bz) { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz; let t = l2 ? ((px - ax) * vx + (pz - az) * vz) / l2 : 0; t = clamp(t, 0, 1); return hyp(px - ax - vx * t, pz - az - vz * t); }
 function distPoly(px, pz, poly) { let d = 1e9; for (let i = 0; i < poly.length - 1; i++) d = Math.min(d, distSeg(px, pz, poly[i][0], poly[i][1], poly[i + 1][0], poly[i + 1][1])); return d; }
 // river model (mirrors the client's centerline) – used to keep lane-side rocks out of the water and to place bank hideouts
@@ -216,14 +216,70 @@ const CAMPS = (() => { const a = []; for (const [k, x, z] of CAMP_BASE) for (con
   }
 })();
 // ---- river gorge: you can only get down to the river over ramps (lane crossings, objective bays, a few wide jungle slopes), but once down there the river bed is walkable end to end; Wind Blink can leap the cliff ----
-const RAMP_T = [[0, 11], [33, 7.5], [-33, 7.5], [99, 7.5], [-99, 7.5], [128, 7.5], [-128, 7.5], [158, 13], [-158, 13]];   // wide slopes sit BESIDE the objective pits (t=±63.6), never through them
-const inRamp = (x, z) => { const t = (x + z) / SQ2; for (const [c, w] of RAMP_T) if (Math.abs(t - c) < w - .8) return true; for (const poly of Object.values(LANES)) if (distPoly(x, z, poly) < LANE_W / 2 + 1.5) return true; return false; };   // kept a little INSIDE the drawn slope so you never walk onto a visible drop
+// Ramps are now few and deliberate (Dota style). [t along the river, half-width, side]: side -1 = blue bank, +1 = red bank, 0 = both banks (a real crossing).
+//   t = 0 and t = +-158 are the three lane crossings. The four jungle ramps are one-sided and point-mirrored (t,side) <-> (-t,-side):
+//   each team gets one ramp on ITS OWN bank next to the objective on its side (Drovalt t=-63.6 is on the blue bank, the Dragon t=+63.6 on the red bank)
+//   and one flank ramp on the far half of its bank. Everything else along the river is a sheer cliff: to get into the river you must come down one of these.
+const RAMP_T = [[0, 11, 0], [-35, 7.5, -1], [35, 7.5, 1], [-100, 7.5, 1], [100, 7.5, -1], [-158, 13, 0], [158, 13, 0]];
+const inRamp = (x, z) => { const t = (x + z) / SQ2; for (const [c, w, sd] of RAMP_T) if (Math.abs(t - c) < w - .8 && (!sd || ((x - z) / SQ2 - dRiv(t)) * sd > 0)) return true; for (const poly of Object.values(LANES)) if (distPoly(x, z, poly) < LANE_W / 2 + 1.5) return true; return false; };   // kept a little INSIDE the drawn slope so you never walk onto a visible drop
 const BAYS = () => CAMPS.filter(c => c[0] === 'dragon' || c[0] === 'drovalt');
-// gentle shore beside each nest: the opening of the arc slopes down to shallow water (a dead-end beach, NOT a crossing)
-function inBay(x, z) { for (const c of BAYS()) { const d = hyp(x - c[1], z - c[2]); if (d > 14.5) continue; const p = (c[1] - c[2]) / SQ2, t = (c[1] + c[2]) / SQ2, s = Math.sign(dRiv(t) - p) || 1; let a = Math.atan2(c[2] - c[2] + (z - c[2]), x - c[1]) - Math.atan2(-s, s); a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a > .8) continue;
-    const t2 = (x + z) / SQ2, hw = hwRiv(t2); if (riverGap(x, z) > -.2 * hw) return true; } return false; }
+// ---- Dragon / Drovalt nests. The nest floor is at RIVER level (the client flattens it to the ford height) and is joined to the river by a wide mouth; only the elevated stone
+//   arc behind it is solid. MUST match NEST_R / NEST_A / NEST_L in the client:
+//   NEST_R = floor radius (diameter 26), NEST_A = half-angle of the mouth (radians, measured from the direction of the river), NEST_L = how far the mouth reaches (stops before the far bank).
+const NEST_R = 13, NEST_A = .75, NEST_L = 21;
+const NESTS = BAYS();
+function nestPolar(c, x, z) { const dx = x - c[1], dz = z - c[2], p = (c[1] - c[2]) / SQ2, t = (c[1] + c[2]) / SQ2, s = Math.sign(dRiv(t) - p) || 1; let a = Math.atan2(dz, dx) - Math.atan2(-s, s); a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return [Math.hypot(dx, dz), a]; }
+// the nest floor plus its mouth: the river cliff is open here (the whole floor is level with the river bed)
+function inBay(x, z) { for (const c of NESTS) { const [d, a] = nestPolar(c, x, z); if (d <= NEST_R || (d <= NEST_L && a <= NEST_A)) return true; } return false; }
+// the elevated arc: a solid band that covers every arc stone (the stones sit at d = 14.2..15.6 with radius up to 2.6), a wall behind the floor and a short flank along each side of the mouth (only where the bank is high ground, never out in the river)
+function inNestWall(x, z) { for (const c of NESTS) { const [d, a] = nestPolar(c, x, z); if (d < NEST_R - .8 || d > NEST_L || a <= NEST_A) continue; if ((d <= NEST_R + 5.4 || a <= NEST_A + .25) && riverGap(x, z) > 0) return true; } return false; }
+// ---- cover INSIDE the river around both objectives (type 2 = stone cluster, type 4 = lily / reed patch). The river bed is walkable now, so these are real ambush spots.
+//   [t relative to the objective, offset across the river, radius, type]; built for the Dragon (t = +63.6) and point-mirrored for Drovalt.
+(function riverCover() {
+  const OBJ_T = 63.6, spots = [[-17, -2.2, 3.2, 2], [-8, 3.0, 3.6, 4], [0, 4.4, 2.8, 4], [7, -3.0, 3.6, 4], [16, 2.2, 3.2, 2], [-1, -4.2, 2.6, 2]];
+  for (const [dt, off, r, ty] of spots) {
+    const t = OBJ_T + dt, d = dRiv(t), cx = (t + d) / SQ2 + off / SQ2, cz = (t - d) / SQ2 - off / SQ2;
+    for (const [px, pz] of [[cx, cz], neg([cx, cz])]) BUSHES.push([Math.round(px * 10) / 10, Math.round(pz * 10) / 10, r, ty]);
+  }
+})();
+// ---- lane brushes: gank positions on both sides of every lane (type 0 = bush). Seeds are walked along the first half of the mid and top lanes and mirrored with the same
+//   four symmetries as the rest of the map, so both teams and both sides get identical brushes. They sit on the lane edge, never on turrets, the river or inside the rock wall.
+(function laneBrush() {
+  const RB = 3.2, OFF = 5.4, STEP = 19, tf = [p => p, neg, ref2, p => neg(ref2(p))];
+  const blds = []; for (const b of BLD_BLUE) { blds.push([b[3], b[4]], neg([b[3], b[4]])); }
+  const ok = (x, z) => {
+    if (Math.abs(x) > 138 || Math.abs(z) > 138 || riverGap(x, z) < 16) return false;
+    for (const n of NEX) if (hyp(x - n[0], z - n[1]) < 42) return false;
+    for (const b of blds) if (hyp(x - b[0], z - b[1]) < 14) return false;
+    for (const q of ROCKS) if (hyp(x - q[0], z - q[1]) < RB + q[2] * .5) return false;
+    for (const b of BUSHES) if (hyp(x - b[0], z - b[1]) < b[2] + RB + 1.5) return false;
+    for (const c of CAMPS) if (hyp(x - c[1], z - c[2]) < RB + 9) return false;
+    return true;
+  };
+  const seeds = [];
+  for (const ln of ['mid', 'top']) {
+    const poly = LANES[ln]; let total = 0; for (let i = 0; i < poly.length - 1; i++) total += hyp(poly[i + 1][0] - poly[i][0], poly[i + 1][1] - poly[i][1]);
+    let acc = 0, next = STEP * .8, side = ln === 'mid' ? 1 : -1;
+    for (let i = 0; i < poly.length - 1 && next <= total / 2; i++) {
+      const [ax, az] = poly[i], [bx, bz] = poly[i + 1], L = hyp(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L;
+      for (; next <= acc + L && next <= total / 2; next += STEP) {
+        let done = false;
+        for (const sd of [side, -side]) { for (const sh of [0, 6, -6, 12, -12]) {
+          const u = next - acc + sh; if (u < 0 || u > L) continue;
+          const x = ax + dx * u - dz * OFF * sd, z = az + dz * u + dx * OFF * sd;
+          if (ok(x, z)) { seeds.push([x, z]); done = true; break; } } if (done) break; }
+        side = -side;
+      }
+      acc += L;
+    }
+  }
+  let n = 0;
+  for (const [x, z] of seeds) for (const f of tf) { const q = f([x, z]); if (BUSHES.some(b => hyp(q[0] - b[0], q[1] - b[1]) < 3)) continue; BUSHES.push([Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, RB]); n++; }
+  console.log('lane brushes:', n);
+})();
 (function buildChasm() {
-  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const k = j * GN + i; if (grid[k]) continue; const x = i * CS - GO + 1, z = j * CS - GO + 1; { const g = riverGap(x, z); if (g < CLIFF_OUT + CLIFF_PAD && g > -.2 * RG_HW - CLIFF_PAD && !inRamp(x, z) && !inBay(x, z)) grid[k] = 2; } }
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const k = j * GN + i; if (grid[k]) continue; const x = i * CS - GO + 1, z = j * CS - GO + 1; { const g = riverGap(x, z); if (g < CLIFF_OUT + CLIFF_PAD && g > -.2 * RG_HW - CLIFF_PAD && !inRamp(x, z) && !inBay(x, z)) grid[k] = 2; }
+    if (!grid[k] && (inNestWall(x, z) || inNestWall(x + 1, z) || inNestWall(x - 1, z) || inNestWall(x, z + 1) || inNestWall(x, z - 1))) grid[k] = 2; }
   for (let i = BUSHES.length - 1; i >= 0; i--) if (blockedAt(BUSHES[i][0], BUSHES[i][1])) BUSHES.splice(i, 1);
 })();
 // walking helpers
@@ -282,7 +338,9 @@ const need = l => 200 + 90 * l;
     for (const [px, pz] of imgs) BUSHES.push([Math.round(px), Math.round(pz), r, 3]);
   }
 })();
-const MAP_MSG = (() => ({ lanes: LANES, nex: NEX, fount: FOUNT, fr: FR, rocks: ROCKS, bushes: BUSHES, camps: CAMPS, lw: LANE_W }))();
+// run-length bitmap (alternating free / solid runs, row by row, starting with a free run) of everything that blocks sight: rock walls + the cliff face. The client clips its fog of war with it.
+const BLK_RLE = (() => { const out = []; let cur = 0, run = 0; for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const b = blockedAt(i * CS - GO + 1, j * CS - GO + 1) ? 1 : 0; if (b === cur) run++; else { out.push(run); cur = b; run = 1; } } out.push(run); return out; })();
+const MAP_MSG = (() => ({ lanes: LANES, nex: NEX, fount: FOUNT, fr: FR, rocks: ROCKS, bushes: BUSHES, camps: CAMPS, lw: LANE_W, gn: GN, cs: CS, go: GO, blk: BLK_RLE }))();
 const DEFS_MSG = JSON.stringify({ ch: CH.map(c => ({ n: c.n, role: c.role, col: c.col, rng: c.rng, ms: c.ms, hp: c.hp[0], ad: c.ad[0] })), sp: SPELLS.map(x => ({ n: x.n, ic: x.ic, k: x.k, cd: x.cd, mp: x.mp, rng: x.rng || 0, r: x.r || 0, w: x.w || 0, dist: x.dist || 0, col: x.col, d: x.d, lv: x.lv || 1, core: x.core || 0, torn: x.torn ? 1 : 0, n3: x.cnt || 1, spread: x.spread || 0, sr: x.splash || x.endBurst || x.aoe || (x.land ? x.land.r : 0) || x.share || 0, ec: x.echo ? 1 : 0 })), items: ITEMS });
 
 class Game {
