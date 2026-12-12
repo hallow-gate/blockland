@@ -861,19 +861,24 @@ function renderScore(){if(!ro)return;const rows=ro.rows;let h='';
 function showOver(m){const w=m.w===myTeam;$('over').style.display='flex';$('ov').textContent=w?'VICTORY':'DEFEAT';$('ov').style.color=w?'#6ab4ff':'#ff6a5a';const me2=m.rows.find(r=>r[0]===myId);$('ovs').textContent=me2?`K/D/A ${me2[5]}/${me2[6]}/${me2[7]}  ·  CS ${me2[8]}`:'';$('ovn').textContent='A new match starts shortly…';setTimeout(()=>$('over').style.display='none',20000)}
 // ---------- minimap & fog ----------
 const mmx=$('mmc').getContext('2d');
+const FOGR=new Map();FOGR.stamp=new Map();FOGR.frame=0;   // per-source smoothed ray lengths for the fog of war
 function drawFogAndMap(){
-  if(!MAP||!me)return;
-  const srcs=[];for(const id in ent.h){const e=ent.h[id];if(e.team===myTeam&&!e.dead&&e.x!==null)srcs.push([e.x,e.z,24])}
-  for(const id in ent.m){const e=ent.m[id];if(e.team===myTeam)srcs.push([e.x,e.z,17])}
-  for(const id in bldObjs){const b=bldObjs[id];if(b.team===myTeam&&b.alive)srcs.push([b.x,b.z,b.kind==='t'?20:16])}
+  if(!MAP||!me)return;if(++FOGR.frame%90===0)for(const[k,f]of FOGR.stamp)if(FOGR.frame-f>30){FOGR.stamp.delete(k);FOGR.delete(k)}
+  const srcs=[];for(const id in ent.h){const e=ent.h[id];if(e.team===myTeam&&!e.dead&&e.x!==null)srcs.push([e.x,e.z,24,'h'+id])}
+  for(const id in ent.m){const e=ent.m[id];if(e.team===myTeam)srcs.push([e.x,e.z,17,'m'+id])}
+  for(const id in bldObjs){const b=bldObjs[id];if(b.team===myTeam&&b.alive)srcs.push([b.x,b.z,b.kind==='t'?20:16,'b'+id])}
   const c=fogCtx,S=FOGN/300;c.globalCompositeOperation='source-over';c.clearRect(0,0,FOGN,FOGN);c.fillStyle='rgba(4,8,20,.62)';c.fillRect(0,0,FOGN,FOGN);c.globalCompositeOperation='destination-out';
   if(MAP.blk&&!MAP.vb){const gn=MAP.gn,vb=MAP.vb=new Uint8Array(gn*gn);let k=0,cur=0;for(const run of MAP.blk){if(cur)vb.fill(1,k,k+run);k+=run;cur^=1}}
   const vb=MAP.vb,gn=MAP.gn,cs=MAP.cs,go=MAP.go,solid=(px,pz)=>{const i=Math.floor((px+go)/cs),j=Math.floor((pz+go)/cs);return i<0||j<0||i>=gn||j>=gn||vb[j*gn+i]===1};
   for(const s of srcs){const x=(s[0]+150)*S,y=(s[1]+150)*S,r=s[2]*S;
     if(!vb){c.drawImage(fogSpr(),x-r,y-r,r*2,r*2);continue}
     // sight is blocked by rock walls and the river cliff (exactly like the server's line of sight): cast rays, clip the light to what they reach
-    c.save();c.beginPath();const NR=36;
-    for(let a=0;a<NR;a++){const ang=a/NR*6.2832,ca=Math.cos(ang),sa=Math.sin(ang);let d=1.5;for(;d<s[2];d+=1.5){if(d>3&&solid(s[0]+ca*d,s[1]+sa*d))break}d=Math.min(s[2],d+.8);const px=(s[0]+ca*d+150)*S,py=(s[1]+sa*d+150)*S;if(a)c.lineTo(px,py);else c.moveTo(px,py)}
+    // the reach of every ray is eased towards its new value, so walls sliding past a unit never make the light pop or flicker
+    const NR=56,pr=(FOGR.get(s[3])||(()=>{const a=new Float32Array(NR).fill(-1);FOGR.set(s[3],a);return a})());FOGR.stamp.set(s[3],FOGR.frame);
+    c.save();c.beginPath();
+    for(let a=0;a<NR;a++){const ang=a/NR*6.2832,ca=Math.cos(ang),sa=Math.sin(ang);let d=1.5;for(;d<s[2];d+=1.5){if(d>3&&solid(s[0]+ca*d,s[1]+sa*d))break}d=Math.min(s[2],d+.8);
+      pr[a]=pr[a]<0?d:pr[a]+(d-pr[a])*(d>pr[a]?.5:.35);d=pr[a];
+      const px=(s[0]+ca*d+150)*S,py=(s[1]+sa*d+150)*S;if(a)c.lineTo(px,py);else c.moveTo(px,py)}
     c.closePath();c.clip();c.drawImage(fogSpr(),x-r,y-r,r*2,r*2);c.restore()}
   fogTex.needsUpdate=true;
   // minimap
@@ -918,7 +923,7 @@ function loop(now){
   for(const kind of['h','m','j']){for(const id in ent[kind]){const e=ent[kind][id];const bar=e.g.userData.bar;if(bar&&!e.hidden){bar.quaternion.copy(e.g.quaternion).invert().multiply(cam.quaternion)}}}
   for(const f of ANIM)f(t0);
   updAim();updFx(dt);BL.tick(dt);heroAnim(dt);
-  fogT+=dt;if(fogT>(MOB?.14:.09)){fogT=0;drawFogAndMap();updNames()}
+  fogT+=dt;if(fogT>(MOB?.066:.033)){fogT=0;drawFogAndMap();updNames()}
   R.render(scene,cam);
 }
 const nmEls={};
@@ -1744,7 +1749,7 @@ function terrain2(){const _t0=performance.now();
     let hb=0;for(const c of NEXC){const d=Math.hypot(x-c[0],z-c[1]),lw=1-sstep(8,15,dl),wd=5+9*lw;hb=Math.max(hb,B*(1-sstep(42,42+wd,d)))}
     let h=Math.max(hj,hb)+platH(x,z,sstep);
     // river trench with sloped banks (lerps plateau down to the bed)
-    const rw=rampW(x,z,dl,rdn),sS=1-sstep(.15,1.2,rampOpp(x,z)>.5?Math.min(rdn,.15):rdn),uS=sS*4,fS=Math.floor(uS),stp=Math.min(1,(fS+sstep(.8,1,uS-fS))/4),bedS=-3.9*stp,bedC=-5.6*(1-sstep(.8,.97,rdn)),bed=bedC*(1-rw)+bedS*rw,mS=1-sstep(.95,1.7,rdn),mC=1-sstep(.97,1.06,rdn),m=mC*(1-rw)+mS*rw;h=h*(1-m)+bed*m+(m>0?0:0);h+=.55*(1-rw)*sstep(1.0,1.12,rdn)*(1-sstep(1.5,2.6,rdn));
+    const rw=rampW(x,z,dl,rdn),sS=1-sstep(.15,1.2,rampOpp(x,z)>.5?Math.min(rdn,.15):rdn),uS=sS*4,fS=Math.floor(uS),stp=Math.min(1,(fS+sstep(.45,1,uS-fS))/4),bedS=-3.9*stp,bedC=-5.6*(1-sstep(.8,.97,rdn)),bed=bedC*(1-rw)+bedS*rw,mS=1-sstep(.95,1.7,rdn),mC=1-sstep(.97,1.06,rdn),m=mC*(1-rw)+mS*rw;h=h*(1-m)+bed*m+(m>0?0:0);h+=.55*(1-rw)*sstep(1.0,1.12,rdn)*(1-sstep(1.5,2.6,rdn));
     if(rdn>1.0&&rdn<1.6)h+=.18*Math.sin(rdn*7+x*.2)*(1-sstep(1.0,1.6,rdn));
     // objective nests: the floor is level with the river (WADE) and runs straight into it through a wide mouth; the stone arc behind it is the only raised part
     for(const c of bigC){const dx=x-c[1],dz=z-c[2],d=Math.hypot(dx,dz);if(d>NEST_L+2)continue;let an=Math.atan2(dz,dx)-nestOpen(c[1],c[2]);an=Math.abs(Math.atan2(Math.sin(an),Math.cos(an)));
@@ -1897,8 +1902,9 @@ function perfAdapt(){const now=performance.now();if(!T2.pt){T2.pt=now;T2.pf=0;T2
   if(T2.stage===0){T2.stage=1;if(fps<26){try{R.setPixelRatio(1);resize()}catch(e){}}}
   else if(T2.stage===1){T2.stage=2;if(fps<24){world.children.forEach(o=>{if(o.isInstancedMesh&&o.userData.t2&&!o.userData.rock)o.count=Math.max(1,(o.count*(o.userData.lily?.6:.5))|0)})}}}
 function entLift(){if(typeof T2==='undefined'||!T2.ok)return;perfAdapt();
-  if(window.__LW)for(const w of window.__LW){const o=w.userData.o;if(!o)continue;const a=(o.isGroup&&o.position.x===0&&o.position.z===0&&o.children[0])?o.children[0].position:o.position;w.position.y=0;lfHook(w)}for(const k of['h','m','j','p']){const o=ent[k];if(!o)continue;for(const id in o){const e=o[id];if(e&&e.g&&typeof e.x==='number'&&typeof e.z==='number')e.g.position.y+=GY(e.x,e.z)}}
-  const cy=Math.max(HF(camX,camZ)*.8,-.5);T2.camY=(T2.camY===undefined?cy:T2.camY+(cy-T2.camY)*.12);cam.position.y+=T2.camY;cam.lookAt(cam.position.x,T2.camY,cam.position.z-23);if(window.__camHook)window.__camHook(cam);if(window.__dbgcam)window.__dbgcam(cam)}
+  const nowL=performance.now(),dtL=Math.min(.1,Math.max(.001,(nowL-(T2.lt||nowL))/1000));T2.lt=nowL;const kg=1-Math.exp(-14*dtL);   // frame-rate independent smoothing of the ground height under every unit
+  if(window.__LW)for(const w of window.__LW){const o=w.userData.o;if(!o)continue;const a=(o.isGroup&&o.position.x===0&&o.position.z===0&&o.children[0])?o.children[0].position:o.position;w.position.y=0;lfHook(w)}for(const k of['h','m','j','p']){const o=ent[k];if(!o)continue;for(const id in o){const e=o[id];if(e&&e.g&&typeof e.x==='number'&&typeof e.z==='number'){const gt=GY(e.x,e.z);e.gy=(k==='p'||e.gy===undefined||Math.abs(gt-e.gy)>7)?gt:e.gy+(gt-e.gy)*kg;e.g.position.y+=e.gy}}}
+  const cy=Math.max(HF(camX,camZ)*.8,-.5);T2.camY=(T2.camY===undefined?cy:T2.camY+(cy-T2.camY)*(1-Math.exp(-3.2*dtL)));cam.position.y+=T2.camY;cam.lookAt(cam.position.x,T2.camY,cam.position.z-23);if(window.__camHook)window.__camHook(cam);if(window.__dbgcam)window.__dbgcam(cam)}
 function heroAnim(dt){entLift();monAnim(dt);for(const id in ent.h){const e=ent.h[id];if(e.x===null||e.hidden)continue;const H=e.g.userData.hr;if(!H)continue;
   const mv=e.mv||0,rc=!!(e.fl&2)&&!e.dead;
   if(rc&&!H.rc){H.rc=1;H.rcT=0;H.rcX=e.x;H.rcZ=e.z;H.castT=0;RCFX.fire({bt:9})}
