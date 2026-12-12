@@ -867,7 +867,14 @@ function drawFogAndMap(){
   for(const id in ent.m){const e=ent.m[id];if(e.team===myTeam)srcs.push([e.x,e.z,17])}
   for(const id in bldObjs){const b=bldObjs[id];if(b.team===myTeam&&b.alive)srcs.push([b.x,b.z,b.kind==='t'?20:16])}
   const c=fogCtx,S=FOGN/300;c.globalCompositeOperation='source-over';c.clearRect(0,0,FOGN,FOGN);c.fillStyle='rgba(4,8,20,.62)';c.fillRect(0,0,FOGN,FOGN);c.globalCompositeOperation='destination-out';
-  for(const s of srcs){const x=(s[0]+150)*S,y=(s[1]+150)*S,r=s[2]*S;c.drawImage(fogSpr(),x-r,y-r,r*2,r*2)}
+  if(MAP.blk&&!MAP.vb){const gn=MAP.gn,vb=MAP.vb=new Uint8Array(gn*gn);let k=0,cur=0;for(const run of MAP.blk){if(cur)vb.fill(1,k,k+run);k+=run;cur^=1}}
+  const vb=MAP.vb,gn=MAP.gn,cs=MAP.cs,go=MAP.go,solid=(px,pz)=>{const i=Math.floor((px+go)/cs),j=Math.floor((pz+go)/cs);return i<0||j<0||i>=gn||j>=gn||vb[j*gn+i]===1};
+  for(const s of srcs){const x=(s[0]+150)*S,y=(s[1]+150)*S,r=s[2]*S;
+    if(!vb){c.drawImage(fogSpr(),x-r,y-r,r*2,r*2);continue}
+    // sight is blocked by rock walls and the river cliff (exactly like the server's line of sight): cast rays, clip the light to what they reach
+    c.save();c.beginPath();const NR=36;
+    for(let a=0;a<NR;a++){const ang=a/NR*6.2832,ca=Math.cos(ang),sa=Math.sin(ang);let d=1.5;for(;d<s[2];d+=1.5){if(d>3&&solid(s[0]+ca*d,s[1]+sa*d))break}d=Math.min(s[2],d+.8);const px=(s[0]+ca*d+150)*S,py=(s[1]+sa*d+150)*S;if(a)c.lineTo(px,py);else c.moveTo(px,py)}
+    c.closePath();c.clip();c.drawImage(fogSpr(),x-r,y-r,r*2,r*2);c.restore()}
   fogTex.needsUpdate=true;
   // minimap
   const W=260,k=W/300,X=x=>(x+150)*k;mmx.setTransform(2,0,0,2,0,0);mmx.clearRect(0,0,W,W);if(window.T2MM2){mmx.drawImage(T2MM2,0,0,W,W)}else if(window.T2MM){mmx.drawImage(T2MM,0,0,W,W)}else{mmx.fillStyle='#17361f';mmx.fillRect(0,0,W,W);mmx.strokeStyle='#2a78b8';mmx.lineWidth=14*k;mmx.beginPath();mmx.moveTo(X(-150),X(-150));mmx.lineTo(X(150),X(150));mmx.stroke()}
@@ -1685,15 +1692,20 @@ window.HF=HF;
 const WADE=-3.9;   // ford level = the stair / ramp floor; the deep bed (-5.6) lies under the water, units and effects ride at the ford level
 function GY(x,z){return Math.max(HF(x,z),WADE)}
 function biomeAt(x,z){const p=(x-z)/SQ2-dRiv((x+z)/SQ2);return Math.tanh(p/9)}   // -1 radiant .. +1 dire
-function liftInst(im,dy){const m=new THREE.Matrix4(),e=m.elements;for(let i=0;i<im.count;i++){im.getMatrixAt(i,m);e[13]+=HF(e[12],e[14])+(dy||0);im.setMatrixAt(i,m)}im.instanceMatrix.needsUpdate=true;return im}
-const RAMPT=[[0,11],[33,7.5],[-33,7.5],[99,7.5],[-99,7.5],[128,7.5],[-128,7.5],[158,13],[-158,13]];
+function liftInst(im,dy){const m=new THREE.Matrix4(),e=m.elements;for(let i=0;i<im.count;i++){im.getMatrixAt(i,m);e[13]+=GY(e[12],e[14])+(dy||0);im.setMatrixAt(i,m)}im.instanceMatrix.needsUpdate=true;return im}
+// [t along the river, half-width, side]: side -1 = blue bank, +1 = red bank, 0 = both banks (lane crossings). MUST match RAMP_T in the server.
+const RAMPT=[[0,11,0],[-35,7.5,-1],[35,7.5,1],[-100,7.5,1],[100,7.5,-1],[-158,13,0],[158,13,0]];
+// 1 where (x,z) lies in the band of a one-sided ramp but on the bank WITHOUT the ramp (the cliff stays a cliff there and the bed stays flat at ford level)
+function rampOpp(x,z){const t=(x+z)/SQ2;let o=0;for(const[c,h,sd]of RAMPT){if(!sd)continue;const k=1-sstep(h-1.0,h-.6,Math.abs(t-c));if(k>0&&((x-z)/SQ2-dRiv(t))*sd<=0)o=Math.max(o,k)}return o}
 let NESTC=null;
-function rampW(x,z,dl,rdn){const t=(x+z)/SQ2;let w=1-sstep(9.3,9.7,dl);for(const[c,h]of RAMPT)w=Math.max(w,1-sstep(h-1.0,h-.6,Math.abs(t-c)));
-  if(rdn!==undefined){if(!NESTC)NESTC=MAP.camps.filter(c=>c[0]==='dragon'||c[0]==='drovalt');for(const c of NESTC){const d=Math.hypot(x-c[1],z-c[2]);if(d>24)continue;let a=Math.atan2(z-c[2],x-c[1])-nestOpen(c[1],c[2]);a=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));w=Math.max(w,(1-sstep(16,24,d))*(1-sstep(.8,1.2,a))*sstep(.55,.72,rdn))}}
+function rampW(x,z,dl,rdn){const t=(x+z)/SQ2;let w=1-sstep(9.3,9.7,dl);for(const[c,h,sd]of RAMPT){let k=1-sstep(h-1.0,h-.6,Math.abs(t-c));if(sd&&k>0&&((x-z)/SQ2-dRiv(t))*sd<=0)k*=(rdn===undefined?0:1-sstep(.78,.95,rdn));w=Math.max(w,k)}
   return w}
-function nestArcGeo(cx,cz,ring){const th=-(nestOpen(cx,cz)+Math.PI)-1.75;return ring?new THREE.RingGeometry(.9,1,48,1,th,3.5):new THREE.CircleGeometry(1,48,th,3.5)}
+// Dragon / Drovalt nests: the floor is flat at RIVER level (WADE) and opens into the river through a wide mouth; only the stone arc behind it is raised.
+// MUST match NEST_R / NEST_A / NEST_L in the server (floor radius, half-angle of the mouth from the river direction, how far the mouth reaches).
+const NEST_R=13,NEST_A=.75,NEST_L=21;
+function nestArcGeo(cx,cz,ring){const span=2*(Math.PI-NEST_A-.1),th=-(nestOpen(cx,cz)+Math.PI)-span/2;return ring?new THREE.RingGeometry(.9,1,64,1,th,span):new THREE.CircleGeometry(1,64,th,span)}
 function nestOpen(cx,cz){const p=(cx-cz)/SQ2,t=(cx+cz)/SQ2,s=Math.sign(dRiv(t)-p)||1;return Math.atan2(-s,s)}
-function nestArc(cx,cz,x,z){let a=Math.atan2(z-cz,x-cx)-nestOpen(cx,cz);a=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));return sstep(1.25,1.7,a)}
+function nestArc(cx,cz,x,z){let a=Math.atan2(z-cz,x-cx)-nestOpen(cx,cz);a=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));return sstep(NEST_A+.05,NEST_A+.4,a)}
 function terrain2(){const _t0=performance.now();
   const MOBL=!!MOB,N=MOBL?181:241,S=400,x0=-S/2,cell=S/(N-1);T2.N=N;T2.S=S;T2.x0=x0;
   let rs=20260101;const R=()=>(rs=(rs*16807)%2147483647)/2147483647;
@@ -1732,17 +1744,19 @@ function terrain2(){const _t0=performance.now();
     let hb=0;for(const c of NEXC){const d=Math.hypot(x-c[0],z-c[1]),lw=1-sstep(8,15,dl),wd=5+9*lw;hb=Math.max(hb,B*(1-sstep(42,42+wd,d)))}
     let h=Math.max(hj,hb)+platH(x,z,sstep);
     // river trench with sloped banks (lerps plateau down to the bed)
-    const rw=rampW(x,z,dl,rdn),sS=1-sstep(.15,1.2,rdn),uS=sS*4,fS=Math.floor(uS),stp=Math.min(1,(fS+sstep(.8,1,uS-fS))/4),bedS=-3.9*stp,bedC=-5.6*(1-sstep(.8,.97,rdn)),bed=bedC*(1-rw)+bedS*rw,mS=1-sstep(.95,1.7,rdn),mC=1-sstep(.97,1.06,rdn),m=mC*(1-rw)+mS*rw;h=h*(1-m)+bed*m+(m>0?0:0);h+=.55*(1-rw)*sstep(1.0,1.12,rdn)*(1-sstep(1.5,2.6,rdn));
+    const rw=rampW(x,z,dl,rdn),sS=1-sstep(.15,1.2,rampOpp(x,z)>.5?Math.min(rdn,.15):rdn),uS=sS*4,fS=Math.floor(uS),stp=Math.min(1,(fS+sstep(.8,1,uS-fS))/4),bedS=-3.9*stp,bedC=-5.6*(1-sstep(.8,.97,rdn)),bed=bedC*(1-rw)+bedS*rw,mS=1-sstep(.95,1.7,rdn),mC=1-sstep(.97,1.06,rdn),m=mC*(1-rw)+mS*rw;h=h*(1-m)+bed*m+(m>0?0:0);h+=.55*(1-rw)*sstep(1.0,1.12,rdn)*(1-sstep(1.5,2.6,rdn));
     if(rdn>1.0&&rdn<1.6)h+=.18*Math.sin(rdn*7+x*.2)*(1-sstep(1.0,1.6,rdn));
-    // objective pits (sunken arenas with a raised rim)
-    for(const c of bigC){const d=Math.hypot(x-c[1],z-c[2]);const fl=(1-sstep(9,17,d))*(1-m),pitD=-.25*(1-sstep(7.2,11.2,d));h=h*(1-fl)+pitD*fl;h+=.55*Math.exp(-Math.pow((d-12.4)/1.5,2))*(1-m)*nestArc(c[1],c[2],x,z)}
+    // objective nests: the floor is level with the river (WADE) and runs straight into it through a wide mouth; the stone arc behind it is the only raised part
+    for(const c of bigC){const dx=x-c[1],dz=z-c[2],d=Math.hypot(dx,dz);if(d>NEST_L+2)continue;let an=Math.atan2(dz,dx)-nestOpen(c[1],c[2]);an=Math.abs(Math.atan2(Math.sin(an),Math.cos(an)));
+      const W=Math.max(1-sstep(NEST_R-1.5,NEST_R+3.2,d),(1-sstep(NEST_A-.1,NEST_A+.1,an))*(1-sstep(NEST_L-4,NEST_L,d)));
+      h=h*(1-W)+WADE*W;h+=.8*Math.exp(-Math.pow((d-14.8)/1.7,2))*nestArc(c[1],c[2],x,z)*(1-W)}
     // camp clearings (flatten)
     let camp=0;for(const c of smallC){const d=Math.hypot(x-c[1],z-c[2]);if(d<9){const f=1-sstep(4.2,8.2,d);if(f>0){let hc=campH.get(c);if(hc===undefined){hc=J;campH.set(c,hc)}h=h*(1-f)+hc*f;camp=Math.max(camp,1-sstep(3.2,6.4,d))}}}
     // fade to flat outside the map
     const edge=1-sstep(168,196,Math.max(Math.abs(x),Math.abs(z)));h*=edge;
     H[k]=h;HB[k]=hj;RDN[k]=rdn;DL[k]=dl;
     // path mask: lanes + trails + camp clearings
-    let pm=(1-sstep(7.2,9.2,dl));const td=(dl>9&&rdn>1.3)?tdist(x,z):99;pm=Math.max(pm,(1-sstep(1.3,2.8,td))*.9,camp);pm*=sstep(.95,1.15,rdn);PM[k]=pm;
+    let pm=(1-sstep(7.2,9.2,dl));const td=(dl>9&&rdn>1.3)?tdist(x,z):99;pm=Math.max(pm,(1-sstep(1.3,2.8,td))*.9,camp);pm*=sstep(.95,1.15,rdn);for(const c of bigC)pm=Math.max(pm,(1-sstep(NEST_R-4,NEST_R,Math.hypot(x-c[1],z-c[2])))*.9*sstep(.95,1.15,rdn));PM[k]=pm;   // stone-paved nest floors
     SP[k*4]=0;SP[k*4+1]=0;SP[k*4+2]=0;SP[k*4+3]=0;
     COL[k*3]=dire;COL[k*3+1]=bio;COL[k*3+2]=0}
   // slopes -> cliff weight, AO from curvature, final splat + macro colour
@@ -1804,7 +1818,7 @@ function terrain2(){const _t0=performance.now();
   for(const o of world.children){if(o===entG||o===fxG)continue;if(o.userData&&(o.userData.t2||o.userData.lily))continue;
     if(o.isInstancedMesh){if(o.userData.cliff)liftInst(o)}
     else if(o.isMesh&&(o.geometry.type==='SphereGeometry'&&o.scale.x>300))continue;
-    else if(o!==fogMesh)o.position.y+=HF(o.position.x,o.position.z)}
+    else if(o!==fogMesh)o.position.y+=(o.isMesh&&(o.geometry===G.disc||o.geometry===G.ring))?Math.max(HF(o.position.x,o.position.z),-3.1):GY(o.position.x,o.position.z)}   // flat cover markers ride the water surface, everything else the ford
   world.add(terr,apron);
   // --- water ribbon ---
   const CL=T2.CL,nv=CL.length,wp=new Float32Array(nv*2*3),wu=new Float32Array(nv*2*2),wi=[];let acc=0;
@@ -1823,9 +1837,9 @@ function terrain2(){const _t0=performance.now();
   T2.bridges=[];
   // --- objective pits: stone rims, runes, embers ---
   for(const c of bigC){const col=c[0]==='drovalt'?0x9a4aff:0xff7a2a,cx=c[1],cz=c[2],gy=HF(cx,cz);
-    const floor=mesh(nestArcGeo(cx,cz,0),MBB(col,{transparent:true,opacity:.2,depthWrite:false}),10.5,10.5,1);floor.rotation.x=-Math.PI/2;floor.position.set(cx,gy+.12,cz);floor.userData.t2=1;world.add(floor);
-    const rn=mesh(nestArcGeo(cx,cz,1),MBB(col,{transparent:true,opacity:.7,side:THREE.DoubleSide}),9.2,9.2,1);rn.rotation.x=-Math.PI/2;rn.position.set(cx,gy+.16,cz);rn.userData.t2=1;world.add(rn);ANIM.push(tm=>{rn.material.opacity=.55+.2*Math.sin(tm*2+cx)});
-    const rr=[];for(let k=0;k<22;k++){const a=k/22*6.283+R()*.2,d=12.4+R()*1.4;if(nestArc(cx,cz,cx+Math.cos(a),cz+Math.sin(a))<.5)continue;rr.push([cx+Math.cos(a)*d,cz+Math.sin(a)*d,1.5+R()*1.3])}
+    const floor=mesh(nestArcGeo(cx,cz,0),MBB(col,{transparent:true,opacity:.2,depthWrite:false}),NEST_R-.6,NEST_R-.6,1);floor.rotation.x=-Math.PI/2;floor.position.set(cx,gy+.12,cz);floor.userData.t2=1;world.add(floor);
+    const rn=mesh(nestArcGeo(cx,cz,1),MBB(col,{transparent:true,opacity:.7,side:THREE.DoubleSide}),NEST_R-1.4,NEST_R-1.4,1);rn.rotation.x=-Math.PI/2;rn.position.set(cx,gy+.16,cz);rn.userData.t2=1;world.add(rn);ANIM.push(tm=>{rn.material.opacity=.55+.2*Math.sin(tm*2+cx)});
+    const rr=[];for(let k=0;k<44;k++){const a=k/44*6.283+R()*.1,d=14.2+R()*1.4,px=cx+Math.cos(a)*d,pz=cz+Math.sin(a)*d;if(nestArc(cx,cz,px,pz)<.5)continue;const rq=riverQ(px,pz);if(rq.rd<rq.hw+2)continue;rr.push([px,pz,1.7+R()*.9])}   // arc stones: only on the high ground; the server makes this whole band solid
     const bu=buildRocks(rr);bu.forEach(m=>{m.userData.rock=1;m.userData.t2=1;liftInst(m);world.add(m)})}
   // --- forests (biome aware), trails kept clear ---
   treeTypeFor=function(x,z,i){const b=biomeAt(x,z),h=hsh(i*1.37+x*.13+z*.29);if(b<-.4)return[1,2,3,1,2,0][(h*6)|0];if(b>.4)return[4,4,4,0,4,3][(h*6)|0];return[1,2,3,0,4][(h*5)|0]};
@@ -1836,7 +1850,7 @@ function terrain2(){const _t0=performance.now();
   const cellAdd=(x,z)=>{const k=Math.floor(x/minD)+','+Math.floor(z/minD);(cellG.get(k)||cellG.set(k,[]).get(k)).push([x,z])};
   const inPM=(x,z)=>{const k=Math.min(N-1,Math.max(0,Math.round((z-x0)/cell)))*N+Math.min(N-1,Math.max(0,Math.round((x-x0)/cell)));return PM[k]>.25};
   const okF=(x,z)=>{if(ldist(x,z)<15.5)return false;const rq=riverQ(x,z);if(rq.rd<rq.hw+3.5)return false;if(NEXC.some(c=>Math.hypot(x-c[0],z-c[1])<34))return false;
-    if(camps.some(c=>Math.hypot(x-c[1],z-c[2])<((c[0]==='dragon'||c[0]==='drovalt')?17:9.5)))return false;if(MAP.bushes.some(b=>Math.hypot(x-b[0],z-b[1])<b[2]+5))return false;return !inPM(x,z)};
+    if(camps.some(c=>Math.hypot(x-c[1],z-c[2])<((c[0]==='dragon'||c[0]==='drovalt')?26:9.5)))return false;if(MAP.bushes.some(b=>Math.hypot(x-b[0],z-b[1])<b[2]+5))return false;return !inPM(x,z)};
   // sparse single trees, well spaced and mirrored: both halves of the jungle get exactly the same number (the only real cover is the hiding groves)
   symScatter({n:0,minD:MOBL?19:17,seed:4242,lim:128,ok:okF,size:q=>1.6+q()*.8}).forEach((p,i)=>{const b=biomeAt(p[0],p[1]);items.push({x:p[0],z:p[1],s:p[2]+(b>.3?-.1:.08),c:tcol(p[0],p[1],b,i)})});
   // forest wall along the map border (mirrored)
@@ -1861,6 +1875,7 @@ function terrain2(){const _t0=performance.now();
     m.onBeforeCompile=s2=>{s2.uniforms.uT=LILYT;s2.vertexShader='uniform float uT;\n'+s2.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat ph=instanceMatrix[3].x*.37+instanceMatrix[3].z*.51;transformed.x+=sin(uT*1.1+ph+position.y*2.)*.045*position.y;transformed.z+=cos(uT*.9+ph*1.3+position.y*2.)*.045*position.y;transformed.y+=sin(uT*1.6+ph)*.03;')};return m});
   const lsp=[],NL=MOBL?32:60;for(let n=0,tt=0;lsp.length<NL&&tt<6000;tt++){const t=(R()*2-1)*140,q=T2.CL[Math.round((t+222)/2)];if(!q)continue;const tg=T2.CL[Math.round((t+222)/2)+1]||q,tx=tg[0]-q[0],tz=tg[1]-q[1],L=Math.hypot(tx,tz)||1,off=(R()*2-1)*(q[3]*.72),x=q[0]-tz/L*off,z=q[1]+tx/L*off;
     if(ldist(x,z)<MAP.lw/2+4.5)continue;if([[0,0],[-60,-60],[60,60]].some(r=>Math.hypot(x-r[0],z-r[1])<8))continue;if(bigC.some(c=>Math.hypot(x-c[1],z-c[2])<12))continue;if(lsp.some(s=>Math.hypot(s[0]-x,s[1]-z)<4.6))continue;lsp.push([x,z])}
+  for(const b of(MAP.bushes||[]))if(b[3]===4){const n=Math.round(b[2]*b[2]*.9);for(let i=0;i<n;i++){const a=R()*6.283,rr=Math.sqrt(R())*(b[2]-.6);lsp.push([b[0]+Math.cos(a)*rr,b[1]+Math.sin(a)*rr])}}   // hiding lily patches (server cover type 4)
   const Ls=[[],[]];lsp.forEach((s,i)=>Ls[(i%5<2)?0:1].push(s));const od=new THREE.Object3D();
   Ls.forEach((L,k)=>{if(!L.length)return;const im=new THREE.InstancedMesh(lg[k],lm[k],L.length);L.forEach((s,i)=>{const sc=k===0?2.6+R()*1.1:2.3+R()*1.0;od.position.set(s[0],-3.14,s[1]);od.rotation.set(0,R()*6.28,0);od.scale.set(sc,sc*(k===0?1:.9),sc);od.updateMatrix();im.setMatrixAt(i,od.matrix)});im.frustumCulled=false;im.userData.lily=1;im.userData.t2=1;world.add(im)});
   // --- minimap underlay ---
@@ -1923,7 +1938,7 @@ function heroAnim(dt){entLift();monAnim(dt);for(const id in ent.h){const e=ent.h
 
 // hiding groves from the server (MAP.bushes entries with a 4th value: 1 = trees, 2 = stones)
 function groves(){const B=(MAP.bushes||[]).filter(b=>b[3]);if(!B.length)return;const d=new THREE.Object3D(),cl=new THREE.Color();let rs=7;const rnd2=()=>(rs=(rs*16807)%2147483647)/2147483647;
-  const T=[],R=[];for(const[bx,bz,r,ty]of B){const g=mesh(G.disc,new THREE.MeshBasicMaterial({color:ty===2?0x6a5a48:0x0e4a22,transparent:true,opacity:.3,depthWrite:false}),r+1.2,r+1.2,1);g.rotation.x=-Math.PI/2;g.position.set(bx,.22,bz);world.add(g);
+  const T=[],R=[];for(const[bx,bz,r,ty]of B){const g=mesh(G.disc,new THREE.MeshBasicMaterial({color:ty===2?0x6a5a48:ty===4?0x1f7a5a:0x0e4a22,transparent:true,opacity:.3,depthWrite:false}),r+1.2,r+1.2,1);g.rotation.x=-Math.PI/2;g.position.set(bx,.22,bz);world.add(g);
     const rg=mesh(G.ring,new THREE.MeshBasicMaterial({color:ty===2?0xc8b890:0x7aff9a,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false}),r+1.2,r+1.2,1);rg.rotation.x=-Math.PI/2;rg.position.set(bx,.24,bz);world.add(rg);
     const nT=Math.round(r*r*(ty===2?.08:.17)),nR=ty===2?Math.round(r*1.3):Math.round(r*.3);
     for(let i=0;i<nT;i++){const a=rnd2()*6.283,rr=Math.sqrt(rnd2())*(r-.5);T.push([bx+Math.cos(a)*rr,bz+Math.sin(a)*rr,1.7+rnd2()*1.6,bx-bz>0])}
@@ -5792,15 +5807,17 @@ const NMPNG_BLUE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7
 // 1) Hiding groves: the server-side groves get real, dense trees / boulders (rebuilt after terrain2, which wipes earlier trees).
 function groveDress(){
   const B=(MAP.bushes||[]).filter(b=>b[3]);if(!B.length)return;
-  let rs=31337;const q=()=>(rs=(rs*16807)%2147483647)/2147483647;const T=[],Rk=[];
+  let rs=31337;const q=()=>(rs=(rs*16807)%2147483647)/2147483647;const T=[],Rk=[],Lr=[];
   // green half: leafy trees (treeA-D, green leaves). dark half: bare trees without leaves (treeDead). Both are real hiding spots.
   let ti=0;const tree=(x,z,s)=>{const lf=x-z<0;ti++;T.push({x,z,s,k:lf?(q()*4|0):4,c:lf?dotaCol(x,z,ti):0x3a2a2a})};
   for(const[bx,bz,r,ty]of B){
     if(ty===3)tree(bx,bz,2.3+q()*.4);
+    else if(ty===4){const n=Math.max(8,Math.round(r*r*1.6));for(let i=0;i<n;i++){const a=q()*6.283,rr=Math.sqrt(q())*(r-.8);Lr.push([bx+Math.cos(a)*rr,bz+Math.sin(a)*rr,1.7+q()*1.5])}}
     else if(ty===1){const n=Math.max(4,Math.round(r*r*.085));for(let i=0;i<n;i++){const a=q()*6.283,rr=Math.sqrt(q())*(r-1.6);tree(bx+Math.cos(a)*rr,bz+Math.sin(a)*rr,1.9+q()*.8)}}
     else{const n=Math.max(6,Math.round(r*1.5));for(let i=0;i<n;i++){const a=q()*6.283,rr=Math.sqrt(q())*(r-1.4);Rk.push([bx+Math.cos(a)*rr,bz+Math.sin(a)*rr,1.1+q()*1.3])}}}
   if(T.length)buildTrees(T,3.1).forEach(m=>{m.userData.t2=1;liftInst(m);world.add(m)});
   if(Rk.length)buildRocks(Rk).forEach(m=>{m.userData.t2=1;m.userData.rock=1;liftInst(m);world.add(m)});
+  if(Lr.length){const im=new THREE.InstancedMesh(G.cone,new THREE.MeshLambertMaterial({color:0x58b45a}),Lr.length),o=new THREE.Object3D();Lr.forEach((p,i)=>{o.position.set(p[0],-3.5+p[2]*.5,p[1]);o.scale.set(.2,p[2],.2);o.rotation.set((q()-.5)*.3,q()*6.28,(q()-.5)*.3);o.updateMatrix();im.setMatrixAt(i,o.matrix)});im.frustumCulled=false;im.userData.t2=1;world.add(im)}
 }
 // 2) Drovalt Dragon: hovers over the killer's base, flaps 3 times; each flap sends a curved magic wave across the whole map.
 const DV_SPEED=62,DV_COL={1:{hex:0xc04aff,css:'#d070ff'},2:{hex:0x4aff9a,css:'#5affa8'},3:{hex:0xff3a2a,css:'#ff6a4a'}};
@@ -5894,7 +5911,7 @@ function buildMM(){
   // jungle trails
   if(T2.trails)for(const t of T2.trails){c.beginPath();t.forEach((p,i)=>i?c.lineTo(X(p[0]),X(p[1])):c.moveTo(X(p[0]),X(p[1])));c.strokeStyle='rgba(60,44,18,.5)';c.lineWidth=3.4*k;c.stroke();c.strokeStyle='rgba(204,178,120,.8)';c.lineWidth=2.1*k;c.stroke()}
   // river crossings: short jungle trails that lead from the jungle down to the stairs and stop at the water's edge (the river itself stays solid blue)
-  for(const[ct]of RAMPT){if(Math.abs(ct)<1||Math.abs(ct)>150)continue;const dd=dRiv(ct),hw0=hwRiv(ct);for(const s of[-1,1]){const A=dd+s*(hw0+9),B=dd+s*(hw0+.6);c.beginPath();c.moveTo(X((ct+A)/SQ),X((ct-A)/SQ));c.lineTo(X((ct+B)/SQ),X((ct-B)/SQ));c.strokeStyle='rgba(60,44,18,.5)';c.lineWidth=3.4*k;c.stroke();c.strokeStyle='rgba(204,178,120,.8)';c.lineWidth=2.1*k;c.stroke()}}
+  for(const[ct,,sdr]of RAMPT){if(Math.abs(ct)<1||Math.abs(ct)>150)continue;const dd=dRiv(ct),hw0=hwRiv(ct);for(const s of(sdr?[sdr]:[-1,1])){const A=dd+s*(hw0+9),B=dd+s*(hw0+.6);c.beginPath();c.moveTo(X((ct+A)/SQ),X((ct-A)/SQ));c.lineTo(X((ct+B)/SQ),X((ct-B)/SQ));c.strokeStyle='rgba(60,44,18,.5)';c.lineWidth=3.4*k;c.stroke();c.strokeStyle='rgba(204,178,120,.8)';c.lineWidth=2.1*k;c.stroke()}}
   // lane-side cliff walls
   c.fillStyle='rgba(40,42,48,.9)';for(const r of MAP.rocks){c.beginPath();c.arc(X(r[0]),X(r[1]),Math.max(1.3,r[2]*.55*k),0,6.3);c.fill()}c.fillStyle='rgba(150,155,165,.55)';for(const r of MAP.rocks){c.beginPath();c.arc(X(r[0])-.6,X(r[1])-.6,Math.max(.7,r[2]*.28*k),0,6.3);c.fill()}
   // camps / pits
