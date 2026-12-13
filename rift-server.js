@@ -55,7 +55,7 @@ const SPELLS = [
   { n: 'Black Hole', ic: '🕳️', k: 'bh', cd: 120, mp: 150, rng: 36, r: 11, core: 2.8, life: 5, dEdge: [26, 2.2], dCore: [46, 3.4], ap: .35, pctE: .012, pctC: .028, col: 0x9a5aff, d: 'Flat gravity well. Drags foes in: Nothing escapes except by dashing or blinking out. Heavy damage, worst in the core (plus a % of max HP). Unlocks at level 6.', lv: 6 },
 ];
 for (const c of CH) c.sk = SPELLS;
-const FXK = ['burn', 'chill', 'vamp', 'lvamp', 'thorns', 'ward', 'surge', 'exec', 'combo', 'mref'];
+const FXK = ['burn', 'chill', 'vamp', 'lvamp', 'thorns', 'ward', 'surge', 'exec', 'combo', 'mref', 'trim', 'voidt', 'm2ap', 'wind', 'bast', 'cold', 'outms', 'slowres', 'sshield', 'melt', 'freeze', 'chain', 'razor', 'cull', 'blade'];
 const ITEMS = [   // [name, icon, cost, stats, category, description]
   ['Vital Draught', '🧪', 50, {}, 'use', 'Drink: heal 120 over 6s.'],
   ['Spark Tome', '📘', 435, { ap: 20 }, 'magic', ''],
@@ -86,7 +86,28 @@ const ITEMS = [   // [name, icon, cost, stats, category, description]
   ['Mindbreaker Lens', '🔭', 2200, { ap: 60, combo: .2 }, 'effect', 'COMBO: +20% spell damage vs. slowed, stunned or rooted foes.'],
   ['Siphon Bead', '🔋', 1100, { ap: 25, mp: 400, mref: .2 }, 'effect', 'Refunds 20% of mana spent on spells.'],
   ['Reaver Fang', '🦷', 900, { ad: 40, lvamp: .12 }, 'effect', 'Basic attacks heal for 12% of damage.'],
+  // ---- v19: more items ----
+  ['Arcane Ember', '✨', 600, { ap: 25, mp: 150 }, 'magic', 'Cheap one-slot AP and mana.'],
+  ['Sage Hourglass', '⌛', 1650, { ap: 45, mp: 250, cdr: .08, trim: 1 }, 'magic', 'ECHOING SANDS: casting a spell shaves 1s off your other spell cooldowns.'],
+  ['Void Prism', '🔷', 2900, { ap: 95, mp: 200, mpen: .15, voidt: .5 }, 'magic', 'VOID TOUCH: spell hits strip enemy shields and deal 50% of the shield as bonus damage.'],
+  ['Archmage Diadem', '🔱', 3400, { ap: 110, mp: 500, m2ap: .04 }, 'magic', 'MANA FLOW: gain AP equal to 4% of your max mana.'],
+  ['Stoneheart Charm', '🪨', 650, { hp: 200, hpr: 5 }, 'health', 'Health with strong regeneration.'],
+  ['Titan Heart', '🫀', 3000, { hp: 900, hpr: 6, ar: 30, wind: .2 }, 'health', 'SECOND WIND: below 30% HP, instantly heal 20% of max HP (90s cooldown).'],
+  ['Sunforged Aegis', '🛡️', 2600, { ar: 60, mr: 40, hp: 250, bast: .08 }, 'defense', 'BASTION: take 8% less damage from champions.'],
+  ['Frostguard Mantle', '🏔️', 2300, { mr: 65, hp: 250, hpr: 3, cold: 1 }, 'defense', 'COLD TOUCH: champions that basic-attack you are slowed 20% for 1.5s.'],
+  ['Phase Boots', '🪽', 1300, { ms: 1.0, outms: 1.6 }, 'boots', 'SPRINT: +1.6 move speed when you have not taken damage for 5s.'],
+  ['Windrunner Greaves', '💨', 1600, { ms: 1.3, hp: 150, slowres: .35 }, 'boots', 'STEADY: slows on you are 35% weaker.'],
+  ['Soulreaper Scythe', '⚰️', 2800, { ap: 75, hp: 200, sshield: .3 }, 'effect', 'SOUL SHIELD: spell hits on champions grant you a shield worth 30% of the damage dealt (max 250, lasts 3s).'],
+  ['Inferno Brand', '☄️', 2500, { ap: 75, melt: .2 }, 'effect', 'MELT: spell hits shred 20% of the foe\'s magic resist for 4s, helping your whole team.'],
+  ['Glacial Crown', '❄️', 2400, { ap: 55, hp: 200, cdr: .05, freeze: .6 }, 'effect', 'DEEP FREEZE: spells hitting an already slowed champion root it for 0.6s (8s per target).'],
+  ['Tempest Core', '🌪️', 2500, { ap: 75, mp: 300, chain: .3 }, 'effect', 'CHAIN LIGHTNING: spell hits on champions arc to the nearest other foe within 14 for 40 + 30% AP magic damage (1.5s cooldown).'],
+  ["Reaper's Edge", '🗡️', 2600, { ad: 60, hp: 200, razor: .05 }, 'effect', 'RAZOR: basic attacks deal bonus magic damage equal to 5% of the target\'s current HP (min 15, max 120 vs non-champions).'],
+  ['Executioner Sigil', '💀', 2700, { ap: 85, cdr: .08, cull: .06 }, 'effect', 'CULL: spells deal bonus damage equal to 6% of a champion\'s max HP (once per 4s per target).'],
+  ['Spellweaver Loom', '🕸️', 2600, { ap: 70, mp: 250, blade: 1 }, 'effect', 'SPELLBLADE: after casting a spell, your next basic attack within 4s deals bonus magic damage equal to 100% of your AP.'],
 ];
+// major = a costly magic or effect item. Each one adds +10 max HP (see calc) and says so in the shop.
+function MAJOR_ITEM(d) { return !!d && (d[4] === 'magic' || d[4] === 'effect') && d[2] >= 1000; }
+for (const d of ITEMS) if (MAJOR_ITEM(d)) d[5] = (d[5] ? d[5] + ' ' : '') + '+10 max HP.';
 const BOT_BUILD = [17, 2, 21, 4, 6, 19];
 
 
@@ -125,10 +146,12 @@ const CAMP_COMP = {
 const CAMP_RESP = { blue: 300, red: 300, gromp: 100, wolves: 100, raptors: 100, krugs: 100, dragon: 240, drovalt: 300 };
 const CAMP_FIRST = { blue: 20, red: 20, gromp: 20, wolves: 20, raptors: 20, krugs: 20, dragon: 150, drovalt: 360 };
 // Drovalt Dragon: after it is slain it hovers over the killer's base and flaps its wings 3 times. Each flap sends a curved magic wave across the whole map.
-//   flap 1 (+10s) : enemies (heroes + minions) lose 10% of CURRENT hp
-//   flap 2 (+30s) : allies (heroes + minions) heal 30% of MISSING hp, allied heroes restore 20% of MISSING mana
-//   flap 3 (+60s) : enemies lose 30% of CURRENT hp, anyone at/below 30% of MAX hp is executed; allies caught by the wave gain +60 damage for buffDur seconds
-const DV = { t: [10, 30, 60], windup: .8, speed: 62, reach: 430, buffDur: 60, buffDmg: 60, stay: 6 };
+//   flap 1 (+10s) : enemies (heroes + minions) lose 18% of CURRENT hp + 120
+//   flap 2 (+30s) : allies (heroes + minions) heal 45% of MISSING hp + 200, allied heroes restore 30% of MISSING mana
+//   flap 3 (+60s) : enemies lose 40% of CURRENT hp + 250, anyone at/below 35% of MAX hp is executed; allies caught by the wave gain +100 damage for buffDur seconds
+// v19 tuning: stronger waves. dmgPct/dmgFlat = flap 1 and 3 damage; healPct/healFlat/manaPct = flap 2; exec = flap 3 execute threshold
+const DV = { t: [10, 30, 60], windup: .8, speed: 62, reach: 430, buffDur: 60, buffDmg: 100, stay: 12,
+  dmgPct: [0, .18, 0, .40], dmgFlat: [0, 120, 0, 250], healPct: .45, healFlat: 200, manaPct: .30, exec: .35 };
 // Units standing inside a tree/stone grove can only be seen by the enemy for a few seconds after a hero spell/attack connects (either way).
 // true = enemies that stand inside the SAME bush / tree / grove see each other (you are revealed if an enemy is in your cover).
 const GROVE_SHARED_SIGHT = true, REVEAL_SECS = 3;
@@ -349,9 +372,12 @@ class Game {
     for (const it of h.items) if (it != null) { const st = ITEMS[it][3]; for (const k in st) { if (k in s) s[k] += st[k]; else fx[k] = (fx[k] || 0) + st[k]; } }
     h.fx = fx;
     const B = h.buffs, bonusAp = (B.dv > this.t ? DV.buffDmg : 0), dm = 1 + .05 * this.drag[h.team];
-    h.maxhp = Math.round((c.hp[0] + c.hp[1] * L + s.hp) * (1 + .03 * this.drag[h.team]));
+    let majorN = 0; for (const it of h.items) if (it != null && MAJOR_ITEM(ITEMS[it])) majorN++;
+    const lvHp = 50 * Math.max(0, h.lvl - 6), itemHp = 10 * majorN;    // +50 max HP every level from 7, +10 max HP per major magic / effect item
+    h.maxhp = Math.round((c.hp[0] + c.hp[1] * L + s.hp + lvHp + itemHp) * (1 + .03 * this.drag[h.team]));
     h.maxmp = Math.round(c.mp[0] + c.mp[1] * L + s.mp);
     h.ap = Math.round((s.ap + bonusAp) * (1 + s.apPct)); h.ad = (c.ad[0] + c.ad[1] * L + s.ad + (B.dv > this.t ? DV.buffDmg : 0)) * dm * (B.red > this.t ? 1.12 : 1);
+    if (fx.m2ap) h.ap += Math.round(h.maxmp * fx.m2ap);   // Archmage Diadem: MANA FLOW
     h.ar = c.ar[0] + c.ar[1] * L + s.ar; h.mr = c.mr[0] + c.mr[1] * L + s.mr; h.ms0 = c.ms + s.ms; h.hpr = 1.2 + L * .35 + s.hpr; h.mpr = 2.2 + L * .22 + (B.blue > this.t ? 3 : 0);
     h.cdr = Math.min(.4, s.cdr + (B.blue > this.t ? .1 : 0)); h.mpen = s.mpen; h.dmgMul = dm * (B.red > this.t ? 1.1 : 1);
     if (h.hp > h.maxhp) h.hp = h.maxhp; h.dirty = false;
@@ -406,8 +432,10 @@ class Game {
     if (tgt.kind === 'i' || tgt.kind === 't' || tgt.kind === 'n') { tgt.lastHit = this.t; }
     let res = ty === 'm' ? (tgt.mr || 0) : ty === 'p' ? (tgt.ar || 0) : 0;
     if (ty === 'm' && src && src.mpen) res *= 1 - src.mpen;
+    if (ty === 'm' && tgt.melt && tgt.melt[1] > this.t) res *= 1 - tgt.melt[0];      // Inferno Brand: MELT
     if (tgt.kind === 'n' && this.blds.some(q => q.team === tgt.team && q.kind === 'i' && q.alive)) amt *= .65;   // nexus aegis: any standing inhibitor shields the nexus
     amt *= 100 / (100 + Math.max(0, res)); if (src && src.dmgMul) amt *= src.dmgMul;
+    if (tgt.cls === 'h' && tgt.fx && tgt.fx.bast && src && src.cls === 'h') amt *= 1 - tgt.fx.bast;   // Sunforged Aegis: BASTION
     if (tgt.cls === 'h') {
       if (tgt.sh[0] > 0 && tgt.sh[1] > this.t) { const a = Math.min(tgt.sh[0], amt); tgt.sh[0] -= a; amt -= a; }
       tgt.rc = 0; tgt.lastDmg = this.t; if (src && src.cls === 'h') tgt.hitBy.set(src.id, this.t);
@@ -416,6 +444,8 @@ class Game {
     tgt.hp -= amt;
     if (tgt.cls === 'j' && src && src.cls === 'h') { tgt.hit = this.t; if (!tgt.back) { tgt.tg = src.id; for (const o of tgt.camp.mons) if (!o.tg) o.tg = src.id; } }   // FIX: aggro on being hit
     if (tgt.cls === 'h' && tgt.hp > 0 && tgt.fx && tgt.fx.ward && tgt.hp < tgt.maxhp * .3 && this.t > (tgt.wardT || 0)) { tgt.wardT = this.t + 45; tgt.sh = [120 + tgt.ap * .5, this.t + 3]; this.emit({ k: 'ifx', f: 'ward', id: tgt.id, x: r1(tgt.x), z: r1(tgt.z) }, tgt.x, tgt.z); }
+    if (tgt.cls === 'h' && tgt.hp > 0 && tgt.fx && tgt.fx.wind && tgt.hp < tgt.maxhp * .3 && this.t > (tgt.windT || 0)) { tgt.windT = this.t + 90; this.heal(tgt, tgt.maxhp * tgt.fx.wind); this.emit({ k: 'ifx', f: 'wind', id: tgt.id, x: r1(tgt.x), z: r1(tgt.z) }, tgt.x, tgt.z); }   // Titan Heart: SECOND WIND
+    if (ty === 'p' && src && src.cls === 'h' && tgt.fx && tgt.fx.cold && tgt.hp > 0) { const was = src.slow[1] > this.t && src.slow[0] >= 20; if (!was) { src.slow = [20, this.t + 1.5]; this.emit({ k: 'ifx', f: 'cold', id: src.id, x: r1(src.x), z: r1(src.z) }, src.x, src.z); } }   // Frostguard Mantle: COLD TOUCH
     if (ty === 'p' && src && src.cls && tgt.fx && tgt.fx.thorns && !o.noref && tgt.hp > 0 && src.hp > 0) { this.dealDmg(tgt, src, amt * tgt.fx.thorns, 'm', { noref: 1 }); this.emit({ k: 'ifx', f: 'thorn', id: src.id, x: r1(src.x), z: r1(src.z) }, src.x, src.z); }
     if (src && src.cls === 'h' && tgt.cls === 'h') src.hitBy.set(tgt.id, this.t);
     this.emit({ k: 'dm', id: tgt.id, v: Math.round(amt), ty: ty === 'm' ? 1 : ty === 'p' ? 0 : 2, x: r1(tgt.x), z: r1(tgt.z), by: src ? src.id : 0 }, tgt.x, tgt.z);
@@ -497,6 +527,8 @@ class Game {
     const dmg = ab.dmg ? ab.dmg[0] + ab.dmg[1] * L + (ab.ap || 0) * h.ap : 0;
     h.mp -= ab.mp; if (fxs.mref) h.mp = Math.min(h.maxmp, h.mp + ab.mp * fxs.mref);
     h.cd[i] = this.t + ab.cd * (1 - h.cdr); h.rc = 0; h.f = Math.atan2(dz, dx);
+    if (fxs.trim) for (let j = 0; j < h.cd.length; j++) if (j !== i && h.cd[j] > this.t) h.cd[j] = Math.max(this.t, h.cd[j] - fxs.trim);   // Sage Hourglass: ECHOING SANDS
+    if (fxs.blade) h.blade = this.t + 4;                                                                                                  // Spellweaver Loom: SPELLBLADE
     if (fxs.surge) { h.haste = [Math.max(h.haste[1] > this.t ? h.haste[0] : 0, 25), this.t + 1.5]; this.emit({ k: 'ifx', f: 'surge', id: h.id, x: r1(h.x), z: r1(h.z) }, h.x, h.z); }
     const fx = { k: 'cast', sk: h.skin | 0, id: h.id, i, c: h.ch, x: r1(h.x), z: r1(h.z), dx: r1(dx), dz: r1(dz) };
     switch (ab.k) {
@@ -540,7 +572,17 @@ class Game {
     const t = this.t, fx = h.fx || {}; let d = dmg, tag = null;
     if (e.maxhp && fx.exec && e.hp / e.maxhp < .35 && d > 0) { d *= 1 + fx.exec; tag = 'exec'; }
     if (fx.combo && d > 0 && ((e.stun || 0) > t || (e.slow && e.slow[1] > t) || (e.root || 0) > t)) { d *= 1 + fx.combo; tag = 'combo'; }
+    const hero0 = e.cls === 'h', tags = [];
+    if (d > 0 && fx.cull && hero0 && e.maxhp && t > (e.cullT || 0)) { d += e.maxhp * fx.cull; e.cullT = t + 4; tags.push('cull'); }                                   // Executioner Sigil: CULL
+    if (d > 0 && fx.voidt && e.sh && e.sh[0] > 0 && e.sh[1] > t) { d += e.sh[0] * fx.voidt; e.sh = [0, 0]; tags.push('voidt'); }                                       // Void Prism: VOID TOUCH
     const dealt = d > 0 ? this.dealDmg(h, e, d, ab.ty || 'm') : 0;
+    if (dealt > 0) for (const tg of tags) this.emit({ k: 'ifx', f: tg, id: e.id, x: r1(e.x), z: r1(e.z) }, e.x, e.z);
+    if (dealt > 0 && fx.sshield && hero0) { const cur = h.sh[1] > t ? h.sh[0] : 0; h.sh = [Math.min(250, cur + dealt * fx.sshield), t + 3]; this.emit({ k: 'ifx', f: 'sshield', id: h.id, x: r1(h.x), z: r1(h.z) }, h.x, h.z); }   // Soulreaper Scythe: SOUL SHIELD
+    if (dealt > 0 && fx.melt && !e.kind) { const was = e.melt && e.melt[1] > t; e.melt = [fx.melt, t + 4]; if (!was && hero0) this.emit({ k: 'ifx', f: 'melt', id: e.id, x: r1(e.x), z: r1(e.z) }, e.x, e.z); }   // Inferno Brand: MELT
+    if (dealt > 0 && fx.chain && hero0 && t > (h.chT || 0)) {                                                                                                          // Tempest Core: CHAIN LIGHTNING
+      let best = null, bd = 14; for (const f of this.foes(h.team)) { if (f === e || f.kind || f.hp <= 0 || f.dead) continue; const dd = hyp(f.x - e.x, f.z - e.z); if (dd < bd) { bd = dd; best = f; } }
+      if (best) { h.chT = t + 1.5; this.dealDmg(h, best, 40 + h.ap * fx.chain, 'm', { noref: 1 }); this.emit({ k: 'ifx', f: 'chain', id: best.id, x: r1(best.x), z: r1(best.z) }, best.x, best.z); }
+    }
     if (tag && dealt > 0) this.emit({ k: 'ifx', f: tag, id: e.id, x: r1(e.x), z: r1(e.z) }, e.x, e.z);
     if (dealt > 0 && fx.vamp) { this.heal(h, dealt * fx.vamp * (e.cls === 'h' ? 1 : .33)); this.emit({ k: 'ifx', f: 'vamp', id: h.id, x: r1(h.x), z: r1(h.z) }, h.x, h.z); }
     if (e.hp <= 0 || e.dead) return;
@@ -549,6 +591,7 @@ class Game {
     if (fx.chill && hero && !(e.slow && e.slow[1] > t && e.slow[0] >= 20)) { e.slow = [20, t + 1.5]; this.emit({ k: 'ifx', f: 'chill', id: e.id, x: r1(e.x), z: r1(e.z) }, e.x, e.z); }
     if (ab.stun) e.stun = Math.max(e.stun || 0, t + (hero ? ab.stun : ab.stun * .6));
     if (ab.root) { e.root = Math.max(e.root || 0, t + ab.root); }
+    if (fx.freeze && hero && e.slow && e.slow[1] > t && t > (e.frzT || 0)) { e.root = Math.max(e.root || 0, t + fx.freeze); e.frzT = t + 8; this.emit({ k: 'ifx', f: 'freeze', id: e.id, x: r1(e.x), z: r1(e.z) }, e.x, e.z); }   // Glacial Crown: DEEP FREEZE
     if (fx.burn && d > 0) { e.bn = [fx.burn + h.ap * .03, t + 3, h, 0]; this.emit({ k: 'ifx', f: 'burn', id: e.id, x: r1(e.x), z: r1(e.z) }, e.x, e.z); }
     if (ab.kb) this.knock(e, o.ox != null ? o.ox : h.x, o.oz != null ? o.oz : h.z, ab.kb);
   }
@@ -630,21 +673,21 @@ class Game {
     if (w.kind === 2) {                                                           // healing wave
       for (const u of this.heroes.concat(this.minions)) {
         if (u.team !== w.team || u.dead || u.hp <= 0 || !ring(u)) continue;
-        const heal = (u.maxhp - u.hp) * .3; u.hp = Math.min(u.maxhp, u.hp + heal);
-        if (u.cls === 'h') u.mp = Math.min(u.maxmp, u.mp + (u.maxmp - u.mp) * .2);
+        const heal = (u.maxhp - u.hp) * DV.healPct + DV.healFlat; u.hp = Math.min(u.maxhp, u.hp + heal);
+        if (u.cls === 'h') u.mp = Math.min(u.maxmp, u.mp + (u.maxmp - u.mp) * DV.manaPct);
         this.emit({ k: 'dvh', id: u.id, v: Math.round(heal), x: r1x(u.x), z: r1x(u.z) }, u.x, u.z, w.team);
       }
       return;
     }
-    const pct = w.kind === 1 ? .1 : .3;
+    const pct = DV.dmgPct[w.kind], flat = DV.dmgFlat[w.kind];
     for (const u of this.heroes.concat(this.minions)) {
       if (u.dead || u.hp <= 0 || !ring(u)) continue;
       if (u.team === w.team) {
         if (w.kind === 3) { if (u.cls === 'h') { u.buffs.dv = t + DV.buffDur; u.dirty = true; } else u.dv = t + DV.buffDur; this.emit({ k: 'dvb', id: u.id, x: r1x(u.x), z: r1x(u.z) }, u.x, u.z, w.team); }
         continue;
       }
-      if (w.kind === 3 && u.hp <= u.maxhp * .3) { if (u.cls === 'h') u.sh = [0, 0]; this.emit({ k: 'ifx', f: 'exec', id: u.id, x: r1x(u.x), z: r1x(u.z) }, u.x, u.z); this.dealDmg(src, u, u.hp + 1, 't'); continue; }
-      this.dealDmg(src, u, u.hp * pct, 't');
+      if (w.kind === 3 && u.hp <= u.maxhp * DV.exec) { if (u.cls === 'h') u.sh = [0, 0]; this.emit({ k: 'ifx', f: 'exec', id: u.id, x: r1x(u.x), z: r1x(u.z) }, u.x, u.z); this.dealDmg(src, u, u.hp + 1, 't'); continue; }
+      this.dealDmg(src, u, u.hp * pct + flat, 't');
     }
   }
   flushHeroes(dt) { for (const h of this.heroes) { if (!h.dead) this.regenBase(h, dt); } }
@@ -667,7 +710,7 @@ class Game {
     h.atkT = Math.max(0, h.atkT - dt);
     if (h.kb) { this.stepKb(h, dt); return; }
     if (h.stun > t || h.root > t) { return; }
-    const ms = (h.ms0 + (h.haste[1] > t ? h.ms0 * h.haste[0] / 100 : 0)) * (h.slow[1] > t ? 1 - h.slow[0] / 100 : 1) * 1;
+    const hf = h.fx || {}, ms = (h.ms0 + (hf.outms && t - h.lastDmg > 5 ? hf.outms : 0) + (h.haste[1] > t ? h.ms0 * h.haste[0] / 100 : 0)) * (h.slow[1] > t ? 1 - h.slow[0] / 100 * (1 - (hf.slowres || 0)) : 1) * 1;   // Phase Boots: SPRINT, Windrunner Greaves: STEADY
     if (h.dash) {
       const d = h.dash, st = Math.min(d.left, d.spd * dt); const ok = stepMove(h, d.dx, d.dz, st); d.left -= st;
       if (d.w && d.dmg) for (const e of this.foes(h.team)) if (!d.hit.has(e.id) && !e.kind && hyp(e.x - h.x, e.z - h.z) < d.w + (e.rad || .8)) { d.hit.add(e.id); this.hitEffects(h, e, d.ab, d.dmg); }
@@ -697,7 +740,12 @@ class Game {
     const c = CH[h.ch]; h.atkT = c.ai; h.rc = 0; const dmg = h.ad + h.ap * .1 + (h.haste[1] > this.t && h.ch === 2 ? h.ad * .25 : 0);
     const d = hyp(e.x - h.x, e.z - h.z), delay = c.ps ? d / c.ps : .12;
     this.emit({ k: 'at', a: h.id, b: e.id, ps: c.ps, c: h.ch, x: r1(h.x), z: r1(h.z) }, h.x, h.z, h.team);
-    this.q.push({ t: this.t + delay, fn: () => { if (!e.dead && e.hp > 0 && e.alive !== false) { const dd = this.dealDmg(h, e, dmg, 'p'); if (dd > 0 && h.fx && h.fx.lvamp) this.heal(h, dd * h.fx.lvamp); } } });
+    const bfx = h.fx || {}; let blade = 0; if (bfx.blade && h.blade > this.t && !e.kind) { blade = h.ap * bfx.blade; h.blade = 0; }
+    this.q.push({ t: this.t + delay, fn: () => { if (!e.dead && e.hp > 0 && e.alive !== false) { const dd = this.dealDmg(h, e, dmg, 'p'); if (dd > 0 && h.fx && h.fx.lvamp) this.heal(h, dd * h.fx.lvamp);
+      if (dd > 0 && !e.kind && e.hp > 0) {
+        if (blade > 0) { this.dealDmg(h, e, blade, 'm', { noref: 1 }); this.emit({ k: 'ifx', f: 'blade', id: e.id, x: r1(e.x), z: r1(e.z) }, e.x, e.z); }                      // Spellweaver Loom: SPELLBLADE
+        if (bfx.razor && e.hp > 0) { let rz = Math.max(15, e.hp * bfx.razor); if (e.cls !== 'h') rz = Math.min(120, rz); this.dealDmg(h, e, rz, 'm', { noref: 1 }); }          // Reaper's Edge: RAZOR
+      } } } });
   }
   tickProj(dt) {
     for (let i = this.q.length - 1; i >= 0; i--) if (this.q[i].t <= this.t) { const f = this.q.splice(i, 1)[0]; f.fn(); }
