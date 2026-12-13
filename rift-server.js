@@ -886,7 +886,9 @@ const games = new Map(); let gid = 1, pid = 1;
 const assign = () => { for (const g of games.values()) if (g.heroes.filter(h => h.p).length < MAXH) return g; const g = new Game(gid++); games.set(g.id, g); console.log('Created rift game', g.id); return g; };
 const findSid = sid => { if (!sid) return null; for (const g of games.values()) for (const p of g.players.values()) if (p.sid === sid) return { g, p }; return null; };
 const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/plain' }); let pl = 0; for (const g of games.values()) pl += g.players.size; r.end('Rift Arena server running. Games: ' + games.size + ' players: ' + pl); });
-const wss = new WebSocketServer({ server, maxPayload: 1024 });
+// Snapshots are repetitive JSON and compress ~4-6x. threshold skips tiny messages, level 1 keeps CPU low on free tiers.
+const wss = new WebSocketServer({ server, maxPayload: 1024, perMessageDeflate: { threshold: 256, concurrencyLimit: 2, zlibDeflateOptions: { level: 1 }, zlibInflateOptions: { chunkSize: 1024 } } });
+const AFK_MS = (+process.env.AFK_S || 180) * 1000; // kick humans who send no real input for this long (stops 24/7 streaming from forgotten tabs)
 wss.on('connection', (ws, req) => {
   let q; try { q = new URL(req.url, 'http://x').searchParams; } catch { q = new URLSearchParams(); }
   const sid = /^[\w-]{8,40}$/.test(q.get('sid') || '') ? q.get('sid') : null;
@@ -900,17 +902,28 @@ wss.on('connection', (ws, req) => {
     const now = Date.now(); ws.tok = Math.min(120, ws.tok + (now - ws.lt) / 1000 * 80); ws.lt = now; if (ws.tok < 1) return; ws.tok--; ws.isAlive = true;
     let m; try { m = JSON.parse(d); } catch { return; } if (!m || typeof m !== 'object') return;
     if (m.t === 'pg') { try { ws.send(JSON.stringify({ t: 'pg', c: m.c })); } catch (e) {} return; }
+    if (p && !(m.t === 'dir' && !m.x && !m.z)) p.lastIn = now; // pings and neutral joystick repeats do not count as activity
     if (p && p.ws !== ws) return;
     if (m.t === 'j' && !p) {
       game = assign(); p = { id: pid++, sid, ws, hero: null }; const name = String(m.n || 'Player').replace(/[<>&]/g, '').slice(0, 16) || 'Player';
       const h = game.addHuman(p, name, clamp(m.c | 0, 0, CH.length - 1)); if (!h) { ws.send(JSON.stringify({ t: 'full' })); p = null; return; }
-      game.players.set(p.id, p); hello(false); game.sendScore(false); return;
+      p.lastIn = Date.now(); game.players.set(p.id, p); hello(false); game.sendScore(false); return;
     }
     if (p && p.hero) try { game.onMsg(p, m); } catch (e) { console.error('msg', e); }
   });
   ws.on('close', () => { if (!p || p.ws !== ws) return; p.ws = null; p.leaveT = setTimeout(() => { if (game.players.get(p.id) === p) game.dropHuman(p); }, GRACE); });
   ws.on('error', () => {});
 });
+setInterval(() => {
+  const now = Date.now();
+  for (const g of games.values()) for (const p of [...g.players.values()]) {
+    if (now - (p.lastIn || now) > AFK_MS) {
+      const w = p.ws; clearTimeout(p.leaveT); try { g.dropHuman(p); } catch (e) { console.error('afk drop', e); }
+      if (w) { try { w.send('{"t":"afk"}'); } catch {} p.ws = null; setTimeout(() => { try { w.terminate(); } catch {} }, 500); }
+      console.log('Kicked AFK player', p.id);
+    }
+  }
+}, 10000);
 setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; try { ws.ping(); } catch {} } }, 8000);
 let tk = 0, lastLoop = Date.now(), acc = 0;
 // FIX: setInterval(50) fires late when the host CPU is shared (free tiers), and every late tick made the whole game run slower than
